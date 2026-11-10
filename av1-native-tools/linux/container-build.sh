@@ -130,7 +130,8 @@ echo
 #      -g                       debug info for the unstripped twin (strip removes it)
 #      -ffile-prefix-map=...    no scratch path lands in the binary
 #    shim/CMakeLists.txt itself adds -fvisibility=hidden (all objects, libaom's included), -fPIC,
-#    the link options --no-undefined --exclude-libs,ALL --version-script -z noexecstack
+#    the hardening flags -fstack-protector-strong -D_FORTIFY_SOURCE=2 (all C/C++ objects), the link
+#    options --no-undefined --exclude-libs,ALL --version-script -z noexecstack -z relro -z now
 #    --build-id=sha1, and forces libaom's CMake options (encoder only, high bit depth, static, PIC,
 #    multithreaded, runtime CPU detection, no libyuv / libwebm / apps / examples / tests / docs,
 #    nasm not yasm, version from CHANGELOG). Only the two targets the gate needs are built.
@@ -237,6 +238,21 @@ if [ -z "$RPATHS" ]; then pass "no RPATH / RUNPATH"; else fail "RPATH/RUNPATH pr
 if readelf -d "$LIB" | grep -q TEXTREL; then fail "TEXTREL present (non-PIC code)"; else pass "no TEXTREL"; fi
 STACK_FLAGS="$(readelf -lW "$LIB" | awk '/GNU_STACK/{print $7}')"
 if [ "$STACK_FLAGS" = "RW" ]; then pass "GNU_STACK is RW (no executable stack)"; else fail "GNU_STACK flags '$STACK_FLAGS' (expected RW)"; fi
+
+# 5c'. Hardening (shim/CMakeLists.txt, "Hardening"): full RELRO + immediate binding, stack protector,
+#      fortified libc calls - CHECKED, not merely configured.
+if readelf -lW "$LIB" | grep 'GNU_RELRO' > /dev/null; then pass "GNU_RELRO segment present"; else fail "no GNU_RELRO segment (-z relro did not take)"; fi
+DYN_FLAGS="$(readelf -dW "$LIB" | grep -E '\((FLAGS|FLAGS_1)\)' | sed 's/^ *//' | tr -s ' ' | tr '\n' ';' | sed 's/;$//' || true)"
+if readelf -dW "$LIB" | grep -E '\(FLAGS\).*BIND_NOW|\(FLAGS_1\).*NOW' > /dev/null; then
+    pass "BIND_NOW (immediate binding -> full RELRO): $DYN_FLAGS"
+else
+    fail "no BIND_NOW / DF_1_NOW in the dynamic section (-z now did not take): '$DYN_FLAGS'"
+fi
+UNDEFINED_SYMS="$(nm -D --undefined-only "$LIB" | awk '{n=$NF; sub(/@.*/, "", n); print n}' | sort -u)"
+if printf '%s\n' "$UNDEFINED_SYMS" | grep -x '__stack_chk_fail' > /dev/null; then pass "__stack_chk_fail imported (-fstack-protector-strong took)"; else fail "__stack_chk_fail is not imported (-fstack-protector-strong did not take)"; fi
+FORTIFIED="$(printf '%s\n' "$UNDEFINED_SYMS" | grep -E '^__[a-z0-9_]+_chk$' | grep -vx '__stack_chk_fail' | tr '\n' ' ' | sed 's/ *$//' || true)"
+if [ -n "$FORTIFIED" ]; then pass "fortified libc calls imported (-D_FORTIFY_SOURCE=2 took): $FORTIFIED"; else fail "no fortified *_chk import (-D_FORTIFY_SOURCE=2 did not take)"; fi
+HARDENING="GNU_RELRO + BIND_NOW ($DYN_FLAGS); __stack_chk_fail; fortified: $FORTIFIED"
 
 # 5d. EXACT export set: every function of codebrix_av1.h, and nothing else.
 EXPORTS="$(nm -D --defined-only "$LIB" | awk '$2 ~ /^[TtWiDdBbRrVv]$/ {n=$3; sub(/@.*/, "", n); print n}' | sort -u)"
@@ -357,6 +373,8 @@ Configuration
 ------------------------------------------------------------------------------
 cmake options    : -G "Unix Makefiles" $CBA_CMAKE_OPTIONS
 CMAKE_C_FLAGS    : $C_FLAGS   (on top of Release's -O3 -DNDEBUG)
+hardening        : shim/CMakeLists.txt adds -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 (C/C++,
+                   libaom included) and links with -z relro -z now
 libaom config    : $AOM_CPU_PATHS
 assembler        : ${ASM_USED:-none}
 third_party      : $THIRD_PARTY
@@ -378,6 +396,7 @@ ELF              : $ELF_CLASS, $ELF_MACHINE
 glibc floor      : ${GLIBC_FLOOR} (allowed <= ${GLIBC_MAX:-n/a})
 Dynamic deps     : $(printf '%s ' $DEPS)
 Exports          : $(printf '%s ' $EXPORTS)
+Hardening (gate) : $HARDENING
 Licence beside   : $LICENSE_AOM_NAME (libaom BSD-2-Clause + AOM Patent License 1.0 + fastfeat BSD-3 / vector MIT / x86inc ISC)
 
 Smoke test (smoke-test.c against the stripped file)

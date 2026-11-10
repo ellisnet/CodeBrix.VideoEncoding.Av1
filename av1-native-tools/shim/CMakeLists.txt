@@ -54,6 +54,49 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# ---- Hardening ----------------------------------------------------------------------------------
+# Set HERE, once, for every platform's build script (linux/, android/, macos/, windows/,
+# build-host.sh) - none of them passes a hardening flag of its own. add_compile_options() is a
+# DIRECTORY property, so libaom's directory (added below) inherits it and every C/C++ object - libaom's,
+# the shim's and the smoke test's - is compiled with it. The $<COMPILE_LANGUAGE:C,CXX> guard keeps the
+# flags away from libaom's nasm assembly (nasm would reject them; assembly has no stack frames to guard).
+# The link-time flags go on the shipped library only (target_link_options further down).
+#
+#   gcc / clang (Linux, Android, macOS):
+#     -fstack-protector-strong   stack canaries in every function with a local array or an address-taken
+#                                local. Defaults (checked 2026-11-07): manylinux gcc 14 - OFF (Red Hat
+#                                enables it only through rpm's build flags, not in the compiler); NDK 30 -
+#                                ON (flags.cmake); Apple clang - plain -fstack-protector, upgraded here.
+#     -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2
+#                                fortified libc calls (__memcpy_chk ...) where the size is known at compile
+#                                time. Needs optimisation - every script builds Release (-O2/-O3) - so it
+#                                is left out of a Debug configuration, where glibc would only warn. The -U
+#                                first avoids a redefinition warning where a toolchain already defines it
+#                                (NDK 30 adds -D_FORTIFY_SOURCE=2 itself; the macOS SDK defines 2 when
+#                                optimising; manylinux gcc defines nothing).
+#   Linux / Android linker: -z relro -z now (full RELRO + immediate binding: the GOT is read-only once
+#                                loaded). manylinux binutils 2.41 gives only partial RELRO by default (no
+#                                BIND_NOW); the NDK's lld already gives both.
+#   macOS: Mach-O has no RELRO / BIND_NOW. dyld maps __DATA_CONST read-only after fixups; -bind_at_load
+#                                is deprecated in Apple's current linker (it warns), so no link flag is added.
+#   MSVC (Windows): /guard:cf at compile AND link (Control Flow Guard: indirect calls are checked against
+#                                the image's table of valid targets; libaom's run-time CPU dispatch is all
+#                                indirect calls - including to its nasm functions, whose addresses are taken
+#                                in instrumented C code, so they are in the table). /GS (stack cookies) is
+#                                MSVC's default and is restated. Without /guard:cf at link time the DLL is NOT
+#                                CFG-enabled even though the static CRT objects are (checked 2026-11-07 on the
+#                                2026-10-10 DLLs: GuardFlags CF_INSTRUMENTED from the CRT, but no
+#                                IMAGE_DLLCHARACTERISTICS_GUARD_CF).
+# Every gate checks the result (Linux/Android: GNU_RELRO + BIND_NOW + __stack_chk_fail imported + fortified
+# *_chk imports; macOS: ___stack_chk_fail imported; Windows: the GUARD_CF DLL characteristic).
+if(MSVC)
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/GS>" "$<$<COMPILE_LANGUAGE:C,CXX>:/guard:cf>")
+else()
+    add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:-fstack-protector-strong>")
+    add_compile_options("$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<NOT:$<CONFIG:Debug>>>:-U_FORTIFY_SOURCE>"
+                        "$<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<NOT:$<CONFIG:Debug>>>:-D_FORTIFY_SOURCE=2>")
+endif()
+
 # ---- libaom via its own CMake -------------------------------------------------------------------
 foreach(opt CONFIG_AV1_ENCODER CONFIG_AV1_HIGHBITDEPTH CONFIG_MULTITHREAD CONFIG_PIC CONFIG_RUNTIME_CPU_DETECT)
     set(${opt} 1 CACHE STRING "codebrix_av1: forced 1" FORCE)
@@ -107,6 +150,8 @@ target_link_libraries(codebrix_av1 PRIVATE aom)
 if(MSVC)
     target_compile_definitions(codebrix_av1 PRIVATE _CRT_SECURE_NO_WARNINGS)
     target_compile_options(codebrix_av1 PRIVATE /W4)
+    # Control Flow Guard needs the LINKER flag too (see "Hardening" above).
+    target_link_options(codebrix_av1 PRIVATE /guard:cf)
 else()
     target_compile_options(codebrix_av1 PRIVATE -Wall -Wextra)
 endif()
@@ -122,6 +167,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Android")
         "LINKER:--exclude-libs,ALL"
         "LINKER:--version-script=${CMAKE_CURRENT_SOURCE_DIR}/codebrix_av1.map"
         "LINKER:-z,noexecstack"
+        "LINKER:-z,relro"
+        "LINKER:-z,now"
         "LINKER:--build-id=sha1")
     set_property(TARGET codebrix_av1 APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/codebrix_av1.map")
 endif()

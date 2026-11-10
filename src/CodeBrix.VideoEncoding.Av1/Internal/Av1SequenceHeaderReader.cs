@@ -13,9 +13,13 @@ internal static class Av1SequenceHeaderReader
 
     /// <summary>Parses a complete sequence header OBU: OBU header, optional extension and size, then the payload.</summary>
     /// <param name="obu">The OBU bytes as they appear in the bitstream.</param>
+    /// <param name="requireExactSize">
+    /// True to refuse bytes after the OBU: when the OBU carries a size field, the header, size field and payload must
+    /// fill <paramref name="obu" /> exactly. False (the default) ignores anything after the payload.
+    /// </param>
     /// <returns>What the header says.</returns>
     /// <exception cref="FormatException">The bytes are not a well-formed sequence header OBU.</exception>
-    public static Av1SequenceHeaderInfo ReadObu(ReadOnlySpan<byte> obu)
+    public static Av1SequenceHeaderInfo ReadObu(ReadOnlySpan<byte> obu, bool requireExactSize = false)
     {
         if (obu.Length < 2) throw new FormatException("An AV1 sequence header OBU is at least two bytes long.");
 
@@ -36,6 +40,8 @@ internal static class Av1SequenceHeaderReader
             ulong size = header.ReadLeb128();
             payloadStart = (int)(header.BitPosition >> 3);
             if (size > (ulong)(obu.Length - payloadStart)) throw new FormatException("The OBU's size field is larger than the data.");
+            if (requireExactSize && size != (ulong)(obu.Length - payloadStart))
+                throw new FormatException($"The OBU's size field ({size} bytes) does not match the {obu.Length - payloadStart} bytes after it.");
             payloadLength = (int)size;
         }
         else

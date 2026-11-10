@@ -23,7 +23,8 @@
 # cross-compiles android/layout-check.c (ABI static asserts), then GATES the result:
 #   ELF64 / right machine, every PT_LOAD aligned to >= 16 KB (Android 15+ 16 KB-page devices),
 #   no W+X segment, Android API note == 33, NEEDED only libc/libm/libdl, no TEXTREL / RPATH /
-#   RUNPATH, SONAME libcodebrix_av1.so, EXACTLY the 17 header exports, third_party objects ==
+#   RUNPATH, SONAME libcodebrix_av1.so, hardening (GNU_RELRO + BIND_NOW, __stack_chk_fail and fortified
+#   *_chk imports), EXACTLY the 17 header exports, third_party objects ==
 #   fastfeat + vector, build-id equal in the stripped and unstripped files, licence file exact.
 # x86_64 needs nasm for libaom's assembly: the vendored nasm/ is built for THIS host first
 # (../build-nasm.sh -> output/host-tools/bin, reused; a build tool, never shipped) and put first
@@ -148,6 +149,17 @@ verify_lib() {
     if [ -z "$unexpected" ] && [ -n "$needed" ]; then pass "NEEDED system-only: $needed"; else fail "unexpected NEEDED:$unexpected"; fi
     if printf '%s\n' "$dyn" | grep -Eq '\((TEXTREL|RPATH|RUNPATH)\)'; then fail "TEXTREL/RPATH/RUNPATH present"; else pass "no TEXTREL / RPATH / RUNPATH"; fi
     if printf '%s\n' "$dyn" | grep -Eq '\(SONAME\).*\[libcodebrix_av1\.so\]'; then pass "SONAME libcodebrix_av1.so"; else fail "wrong SONAME"; fi
+
+    # Hardening (../shim/CMakeLists.txt, "Hardening"; the NDK's own defaults already give all of it):
+    # full RELRO + immediate binding, stack protector, fortified libc calls - CHECKED.
+    local undefined fortified
+    if "$TOOLCHAIN/llvm-readelf" -lW "$lib" | grep 'GNU_RELRO' > /dev/null; then pass "GNU_RELRO segment present"; else fail "no GNU_RELRO segment"; fi
+    if printf '%s\n' "$dyn" | grep -E '\(FLAGS\).*BIND_NOW|\(FLAGS_1\).*NOW' > /dev/null; then pass "BIND_NOW (immediate binding -> full RELRO)"; else fail "no BIND_NOW / DF_1_NOW in the dynamic section"; fi
+    undefined="$("$TOOLCHAIN/llvm-nm" -D --undefined-only "$lib" | awk '{print $NF}' | sed 's/@.*//' | sort -u)"
+    if printf '%s\n' "$undefined" | grep -x '__stack_chk_fail' > /dev/null; then pass "__stack_chk_fail imported (-fstack-protector-strong)"; else fail "__stack_chk_fail is not imported"; fi
+    fortified="$(printf '%s\n' "$undefined" | grep -E '^__[a-z0-9_]+_chk$' | grep -vx '__stack_chk_fail' | tr '\n' ' ' | sed 's/ *$//' || true)"
+    if [ -n "$fortified" ]; then pass "fortified libc calls imported (-D_FORTIFY_SOURCE=2): $fortified"; else fail "no fortified *_chk import"; fi
+    HARDENING_RECORD="GNU_RELRO + BIND_NOW; __stack_chk_fail; fortified: $fortified"
     if "$TOOLCHAIN/llvm-readelf" --version-info "$lib" | grep -q GLIBC_; then fail "desktop glibc dependency"; fi
 
     exports="$("$TOOLCHAIN/llvm-nm" -D --defined-only "$lib" | awk '{print $NF}' | sed 's/@.*//' | sort -u)"
@@ -325,6 +337,8 @@ Configuration
 ------------------------------------------------------------------------------
 CMAKE_C_FLAGS    : $(printf '%s' "$C_FLAGS" | sed "s|$src|<src>|g; s|$build|<build>|g; s|$NDK|<ndk>|g")  (on top of the NDK's Release flags)
 Linker flags     : $LINK_FLAGS
+Hardening flags  : shim/CMakeLists.txt adds -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 (C/C++,
+                   libaom included) and -z relro -z now (the NDK already defaults to all of them)
 shim compile     : $SHIM_COMPILE_LINE
 link             : $LINK_LINE
 libaom config    : $AOM_CONFIG
@@ -344,6 +358,7 @@ SHA256 unstripped: $SHA_U
 PT_LOAD align    : $LOAD_ALIGNMENTS
 Android API note : $ANDROID_API_NOTE
 NEEDED           : $NEEDED_RECORD
+Hardening (gate) : $HARDENING_RECORD
 Layout check     : layout-check.c static asserts passed for $abi
 Licence beside   : $LICENSE_AOM_NAME (libaom BSD-2-Clause + AOM Patent License 1.0 + fastfeat BSD-3 / vector MIT / x86inc ISC)
 Device smoke test: $DEVICE_RESULT

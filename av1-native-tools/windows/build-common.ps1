@@ -30,6 +30,13 @@
 #   UNCHANGED and no fix anywhere. Recorded in ..\BUILD-PROVENANCE.txt. If something breaks on
 #   another machine, fix it IN THE SCRIPT and record it there too.
 #
+#   CHANGED 2026-11-07 on Linux, NOT YET RUN ON WINDOWS: ..\shim\CMakeLists.txt now adds /GS /guard:cf
+#   to every C/C++ object and /guard:cf to the DLL's link (its "Hardening" block), and the gate (step 1b)
+#   requires the GUARD_CF DLL characteristic (absent from the 2026-10-10 DLLs) plus DYNAMIC_BASE and
+#   NX_COMPAT. If configure or build fails on /guard:cf, the fallback is to move it into
+#   CMAKE_C_FLAGS_RELEASE / CMAKE_CXX_FLAGS_RELEASE / CMAKE_SHARED_LINKER_FLAGS_RELEASE below - record
+#   which in ..\BUILD-PROVENANCE.txt.
+#
 # Dot-source this from an architecture script; do not run it directly.
 #
 #     . "$PSScriptRoot\build-common.ps1"
@@ -95,6 +102,8 @@ function Read-Pins {
 # from the __declspec(dllexport) in codebrix_av1.h; libaom is a static library whose functions
 # carry no dllexport, and no .def file is used, so libaom exports nothing.
 # CMAKE_MSVC_RUNTIME_LIBRARY applies to every target, libaom and the smoke test too.
+# Hardening (/GS /guard:cf, compile and link) is NOT set here: ..\shim\CMakeLists.txt sets it for every
+# platform ("Hardening"), and the gate checks the GUARD_CF bit. /OPT:REF /OPT:ICF stay as they are.
 # CBA_BUILD_SMOKE_TEST=ON builds codebrix_av1_smoke.exe for the gate in the same run.
 # AOM_TARGET_CPU: see the file header.
 # ---------------------------------------------------------------------------------------------
@@ -384,6 +393,24 @@ function Get-PeMachine {
     finally { $fs.Dispose() }
 }
 
+# DllCharacteristics, read straight from the optional header (offset 70 in PE32 and PE32+ alike):
+# 0x4000 GUARD_CF (Control Flow Guard), 0x0100 NX_COMPAT, 0x0040 DYNAMIC_BASE, 0x0020 HIGH_ENTROPY_VA.
+function Get-PeDllCharacteristics {
+    param([Parameter(Mandatory)][string] $Path)
+    $fs = [System.IO.File]::OpenRead($Path)
+    try {
+        $br = New-Object System.IO.BinaryReader($fs)
+        $fs.Position = 0x3C
+        $peOffset = $br.ReadInt32()
+        $fs.Position = $peOffset
+        if ($br.ReadUInt32() -ne 0x00004550) { throw "$Path is not a PE image." }
+        $fs.Position = $peOffset + 4 + 20 + 70     # 'PE\0\0', the 20-byte COFF header, then the optional header
+        return [int]$br.ReadUInt16()
+    }
+    finally { $fs.Dispose() }
+}
+
+$script:HardeningRecord = 'not checked'
 $script:GateFailures = New-Object System.Collections.Generic.List[string]
 function Add-GatePass { param([string] $Message) Write-Host "  [ok] $Message" }
 function Add-GateFail { param([string] $Message) Write-Host "  [FAIL] $Message"; $script:GateFailures.Add($Message) }
@@ -431,6 +458,20 @@ function Test-CodebrixAv1Dll {
     $machineLine = Invoke-Dumpbin @('/nologo', '/headers', $DllPath) | Where-Object { $_ -match 'machine \(' } | Select-Object -First 1
     if ($machineLine -and $machineLine -match [regex]::Escape($ExpectedMachineName)) { Add-GatePass "dumpbin agrees: $($machineLine.Trim())" }
     else { Add-GateFail "dumpbin /headers machine line is '$machineLine', expected $ExpectedMachineName" }
+
+    # --- 1b. hardening (..\shim\CMakeLists.txt, "Hardening") -------------------------------------
+    # /guard:cf at compile AND link sets GUARD_CF; the CRT objects alone only give "CF Instrumented" in
+    # the load config, which does NOT enable Control Flow Guard. /GS is the compiler default (stack
+    # cookies); dumpbin /loadconfig's Guard Flags and Security Cookie lines are recorded for BUILD-INFO.
+    $dllCharacteristics = Get-PeDllCharacteristics $DllPath
+    $characteristicsText = '0x{0:X4}' -f $dllCharacteristics
+    if (($dllCharacteristics -band 0x4000) -ne 0) { Add-GatePass "GUARD_CF set (Control Flow Guard; DllCharacteristics $characteristicsText)" }
+    else { Add-GateFail "GUARD_CF is NOT set (DllCharacteristics $characteristicsText) - /guard:cf did not reach the linker" }
+    if (($dllCharacteristics -band 0x0140) -eq 0x0140) { Add-GatePass 'DYNAMIC_BASE + NX_COMPAT set' }
+    else { Add-GateFail "DYNAMIC_BASE / NX_COMPAT missing (DllCharacteristics $characteristicsText)" }
+    $loadConfig = @(Invoke-Dumpbin @('/nologo', '/loadconfig', $DllPath) | Where-Object { $_ -match 'Guard Flags|Security Cookie' } | ForEach-Object { $_.Trim() })
+    $script:HardeningRecord = "DllCharacteristics $characteristicsText; $($loadConfig -join '; ')"
+    Write-Host "  [info] load config: $($loadConfig -join '; ')"
 
     # --- 2. exports: EXACTLY the 17 functions of codebrix_av1.h ----------------------------------
     # dumpbin prints "ordinal hint RVA name"; with the .pdb beside the DLL it appends
@@ -747,6 +788,8 @@ Configuration
 ------------------------------------------------------------------------------
 cmake options    : $($options -join "`n                   ")
 CRT              : static (MultiThreaded) - no Visual C++ Redistributable needed
+Hardening        : shim\CMakeLists.txt adds /GS /guard:cf (C/C++, libaom included) and links with /guard:cf;
+                   gate: $($script:HardeningRecord)
 libaom config    : $($script:AomConfig)
 assembler        : $($script:AsmUsed)
 third_party      : $($script:ThirdParty)

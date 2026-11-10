@@ -64,6 +64,50 @@ public class Av1RequestMapperTests
         act.Should().Throw<NotSupportedException>().WithMessage("*I420, I444 or Gray*");
     }
 
+    // CodeBrix.VideoProcessing.Core is gaining VideoPixelLayout values 5 (Bgra) and 6 (I422). Whatever a layout value
+    // the encoder does not know, it is refused before anything is mapped: TODAY by Core's own request validation
+    // (ArgumentOutOfRangeException, "Unknown pixel layout", ParamName PixelLayout - checked first, as Map calls
+    // request.Validate() before its capability check); once Core knows the value, by the capability check
+    // (NotSupportedException). The test accepts exactly those two outcomes, so it holds across that Core change.
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(99)]
+    [InlineData(-1)]
+    public void Map_refuses_a_layout_value_it_does_not_know(int value)
+    {
+        //Arrange
+        VideoEncoderRequest request = Request();
+        request.PixelLayout = (VideoPixelLayout)value;
+
+        //Act
+        Exception refused = Record.Exception(() => Map(request));
+
+        //Assert
+        refused.Should().NotBeNull();
+        bool clean = refused is NotSupportedException
+            || (refused is ArgumentOutOfRangeException outOfRange && outOfRange.ParamName == nameof(VideoEncoderRequest.PixelLayout));
+        clean.Should().BeTrue($"an unknown layout must be refused cleanly, not with {refused.GetType().Name}: {refused.Message}");
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void ToLayout_refuses_a_layout_value_it_does_not_know(int value)
+    {
+        //Act
+        Action act = () => Av1RequestMapper.ToLayout((VideoPixelLayout)value);
+
+        //Assert
+        act.Should().Throw<NotSupportedException>();
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void Capabilities_do_not_report_a_layout_value_they_do_not_know(int value)
+        => Av1RequestMapper.Capabilities.SupportsLayout((VideoPixelLayout)value).Should().BeFalse();
+
     [Theory]
     [InlineData(8)]
     [InlineData(10)]

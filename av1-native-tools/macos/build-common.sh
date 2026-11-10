@@ -24,6 +24,11 @@
 #   complete gate (1871-check smoke test included) and adopted - see ../BUILD-PROVENANCE.txt. If
 #   something breaks on another machine, fix it IN THE SCRIPT and record it there.
 #
+#   CHANGED 2026-11-07 on Linux, NOT YET RUN ON A MAC: ../shim/CMakeLists.txt now adds
+#   -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 to every C/C++ object (its
+#   "Hardening" block), and the gate (step 5b) requires ___stack_chk_fail and at least one fortified
+#   ___*_chk import (both were already present in the 2026-10-11 dylibs through Apple's defaults).
+#
 # Everything it needs is in this repository: ../aom (the unmodified libaom 3.15.2 release tree),
 # ../shim (the codebrix_av1 shim, its CMakeLists.txt and smoke-test.c), ../patches (empty), and
 # ../linux/pins.env (the version pins shared by every platform; only its platform-neutral keys are
@@ -275,6 +280,18 @@ verify_dylib() {
     if otool -l "$dylib" | grep -q 'cmd LC_RPATH'; then gate_fail "the dylib carries an LC_RPATH"
     else gate_pass "no LC_RPATH"; fi
 
+    # 5b. Hardening (../shim/CMakeLists.txt, "Hardening"): -fstack-protector-strong and
+    #     -D_FORTIFY_SOURCE=2 on every C/C++ object - CHECKED through the imports they cause. Mach-O has no
+    #     RELRO / BIND_NOW to check (see the CMakeLists).
+    local undefined fortified
+    undefined="$(nm -u "$dylib" | awk '{print $NF}' | LC_ALL=C sort -u)"
+    if printf '%s\n' "$undefined" | grep -x '___stack_chk_fail' > /dev/null; then gate_pass "___stack_chk_fail imported (stack protector)"
+    else gate_fail "___stack_chk_fail is not imported - -fstack-protector-strong did not take"; fi
+    fortified="$(printf '%s\n' "$undefined" | grep -E '^___[a-z0-9_]+_chk$' | grep -vx '___stack_chk_fail' | tr '\n' ' ' | sed 's/ *$//' || true)"
+    if [ -n "$fortified" ]; then gate_pass "fortified libc calls imported (_FORTIFY_SOURCE=2): $fortified"
+    else gate_fail "no fortified ___*_chk import - -D_FORTIFY_SOURCE=2 did not take"; fi
+    HARDENING_RECORD="___stack_chk_fail; fortified: $fortified (Mach-O: no RELRO / BIND_NOW)"
+
     # 6. Deployment target - CHECKED, not merely reported.
     local minos
     minos="$(otool -l "$dylib" | awk '/LC_BUILD_VERSION/{f=1} f && /minos/{print $2; exit}')"
@@ -455,6 +472,8 @@ cmake            : $CMAKE_COMMAND_LINE
 Deployment target: $minos (MACOSX_DEPLOYMENT_TARGET and CMAKE_OSX_DEPLOYMENT_TARGET; checked: $MINOS_FOUND)
 Unguarded-availability warnings: $UNGUARDED_AVAILABILITY_WARNINGS
 Weak imports     : $WEAK_IMPORTS
+Hardening        : shim/CMakeLists.txt adds -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2
+                   (C/C++, libaom included); gate: ${HARDENING_RECORD:-not checked}
 libaom config    : $AOM_CONFIG
 assembler        : ${ASM_USED:-none}
 third_party      : $THIRD_PARTY

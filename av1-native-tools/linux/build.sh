@@ -253,7 +253,9 @@ write_sha256sums() {
     echo "  output/SHA256SUMS:"
     sed 's/^/    /' "$OUTPUT_DIR/SHA256SUMS"
     if [ -d "$UNSTRIPPED_DIR" ]; then
-        ( cd "$UNSTRIPPED_DIR" && find . -type f \( -name "$LIB_NAME" -o -name '*.dylib' \) \
+        # Every twin, the Windows .pdb files included (they are copied in from the Windows builds; leaving
+        # them out here silently dropped their lines from the committed file).
+        ( cd "$UNSTRIPPED_DIR" && find . -type f \( -name "$LIB_NAME" -o -name '*.dylib' -o -name '*.pdb' \) \
             | sed 's|^\./||' | sort | xargs -r sha256sum > SHA256SUMS )
     fi
 }

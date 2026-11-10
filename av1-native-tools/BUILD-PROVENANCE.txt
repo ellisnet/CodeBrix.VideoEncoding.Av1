@@ -51,6 +51,15 @@ Common to every entry below
                     __declspec(dllexport) only on the 17 functions on Windows;
                     exports are EXACTLY the 17 functions of codebrix_av1.h -
                     checked by every gate (missing AND extra)
+  Hardening       : shim/CMakeLists.txt ("Hardening", added 2026-11-07) compiles
+                    every C/C++ object, libaom's included, with
+                    -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2
+                    (gcc/clang) or /GS /guard:cf (MSVC), and links the library
+                    with -z relro -z now (Linux/Android) or /guard:cf (Windows);
+                    every gate checks the result. ONLY THE ENTRIES MARKED
+                    "(HARDENED)" BELOW WERE BUILT WITH IT - the others are
+                    the 2026-10-10/11 builds and still need a rebuild (see
+                    "Hardening rebuild status" right below).
   Patches applied : NONE. patches/ is empty.
   Shipped names   : libcodebrix_av1.so / codebrix_av1.dll /
                     libcodebrix_av1.dylib - unversioned (SONAME/install name
@@ -66,6 +75,30 @@ Common to every entry below
                     (codebrix_av1_smoke; it links no libaom) and run against the
                     STAGED (stripped) file, loaded by path - see README.txt "THE
                     SMOKE TEST" (~1870 bitstream-level checks).
+
+Hardening rebuild status (2026-11-07)
+--------------------------------------------------------------------------------
+  linux-x64       : REBUILT with the hardening flags 2026-11-07, gate passed
+                    (GNU_RELRO + BIND_NOW, __stack_chk_fail, fortified *_chk
+                    imports, exact exports, smoke test) and adopted.
+  linux-arm64     : REBUILT with the hardening flags 2026-11-08 00:19 UTC, gate
+                    passed and adopted (same checks as linux-x64).
+  linux-riscv64   : REBUILT with the hardening flags 2026-11-08 00:34 UTC, gate
+                    passed and adopted (same checks as linux-x64).
+  android-arm64, android-x64
+                  : REBUILT 2026-11-08 00:57 UTC with the hardened shim and the
+                    updated gate (GNU_RELRO, BIND_NOW, __stack_chk_fail, fortified
+                    imports - all [ok]). The NDK 30 defaults already produced all
+                    four, so the results are BYTE-IDENTICAL to the 2026-10-11
+                    files (same sha256 and build-id): the files under
+                    src/.../runtimes and unstripped/ did not change.
+  win-x64, win-arm64, osx-arm64, osx-x64
+                  : OLD (pre-hardening) builds of 2026-10-10/11 - still the files
+                    under src/.../runtimes. Measured on those files 2026-11-07:
+                    win-* /GS but NO GUARD_CF; osx-* stack protector (Apple
+                    default -fstack-protector) and fortified ___memcpy_chk /
+                    ___memset_chk (SDK default). Rebuild each (on Jeremy's
+                    machines) and replace its block below.
 
 Known libaom behaviours (libaom 3.15.2, measured 2026-10-10)
 --------------------------------------------------------------------------------
@@ -142,9 +175,12 @@ Linux (the three linux-* entries)
                     -DCBA_BUILD_SMOKE_TEST=ON; CMAKE_C_FLAGS = CMAKE_CXX_FLAGS =
                     "-g -gz -ffile-prefix-map=<src>=av1-native-tools
                     -ffile-prefix-map=<build>=build", CMAKE_SHARED_LINKER_FLAGS=-gz;
-                    the shim's CMakeLists adds -fPIC -fvisibility=hidden and links
-                    with --no-undefined --exclude-libs,ALL --version-script
-                    -z noexecstack --build-id=sha1; then strip --strip-unneeded
+                    the shim's CMakeLists adds -fPIC -fvisibility=hidden (and,
+                    since 2026-11-07, -fstack-protector-strong -U_FORTIFY_SOURCE
+                    -D_FORTIFY_SOURCE=2) and links with --no-undefined
+                    --exclude-libs,ALL --version-script -z noexecstack (since
+                    2026-11-07 also -z relro -z now) --build-id=sha1; then strip
+                    --strip-unneeded
   Reproducibility : linux-x64 was built twice on 2026-10-11 (01:46 and 02:22 UTC,
                     the second with ADOPT=0); the stripped AND unstripped files
                     were byte-identical. (android-arm64 and android-x64 likewise,
@@ -155,18 +191,30 @@ Linux (the three linux-* entries)
                     132 -> 135, the header's moved line) - consistent with
                     reproducible builds.
   Gate            : ELF class/machine, SONAME, no RPATH/RUNPATH/TEXTREL,
-                    GNU_STACK RW, exact export set (17, nothing else), third_party
-                    objects == fastfeat + vector, assembler == the vendored nasm
-                    (x64), NEEDED system-only + ldd -r, glibc floor CHECKED,
-                    build-id equal stripped/unstripped, licence file exact,
-                    smoke test (1871 checks)
-  Warnings        : 0 on every Linux RID (shim, smoke test AND libaom with its own
-                    -Wall -Wextra ... set)
+                    GNU_STACK RW, hardening (GNU_RELRO, BIND_NOW, __stack_chk_fail
+                    and fortified *_chk imports - since 2026-11-07), exact export
+                    set (17, nothing else), third_party objects == fastfeat +
+                    vector, assembler == the vendored nasm (x64), NEEDED
+                    system-only + ldd -r, glibc floor CHECKED, build-id equal
+                    stripped/unstripped, licence file exact, smoke test (1871
+                    checks)
+  Warnings        : 0 in the shim and the smoke test. libaom: 0 before the
+                    hardening flags; with them, ONE (linux-x64 2026-11-07):
+                    aom/aom_dsp/grain_table.c:132 "ignoring return value of
+                    'fscanf' declared with attribute 'warn_unused_result'" -
+                    glibc's fortified headers mark fscanf warn_unused_result and
+                    gcc does not accept libaom's (void) cast. Upstream code (the
+                    film-grain-table FILE reader), left as is: aom/ is never
+                    edited and the warning is not suppressed.
 
 ================================================================================
-linux-x64                                                         BUILT + PASSED
+linux-x64                                             BUILT + PASSED (HARDENED)
 ================================================================================
-Built            : 2026-10-11 01:46:09 UTC (76 s)
+Hardening        : YES - GNU_RELRO + BIND_NOW (FLAGS BIND_NOW, FLAGS_1 NOW);
+                   __stack_chk_fail imported; fortified imports __fprintf_chk
+                   __longjmp_chk __memcpy_chk __memset_chk __snprintf_chk
+                   __vsnprintf_chk (all checked by the gate)
+Built            : 2026-11-08 00:05 UTC (2026-11-07 16:05 Pacific; 72 s, build.sh x64)
 Built by         : linux/build.sh -> container-build.sh (native x86_64 host)
 Network          : DISABLED during this build (interfaces: lo)
 Derived image    : codebrix-av1-build-x86_64
@@ -180,19 +228,30 @@ libaom config    : AOM_ARCH_X86_64 HAVE_MMX SSE SSE2 SSE3 SSSE3 SSE4_1 SSE4_2 AV
                    AVX512 (runtime-dispatched via cpuid), CONFIG_RUNTIME_CPU_DETECT=1
                    CONFIG_MULTITHREAD=1 (pthreads) CONFIG_AV1_HIGHBITDEPTH=1
 File             : libcodebrix_av1.so (SONAME libcodebrix_av1.so)
-Build-id         : 02486087fca9d52c267c2904afa55f47fe5ee187
-Size (stripped)  : 8283120 bytes
-Size (unstripped): 29773104 bytes -> unstripped/linux-x64/libcodebrix_av1.so
-SHA256           : c9561d74ea280dbab6a46aa8585353831bb9e191abb799f494c03e1cf838983e
-SHA256 unstripped: 0e4b31fbdbeda723bd339e9d3e6e8150fe5a33141fc4e443ea3fc61a47d0156f
+Build-id         : eb7c0c5b3990c7bf159c370edfdf4a09c6e1b2d2
+Size (stripped)  : 8380808 bytes
+Size (unstripped): 30030840 bytes -> unstripped/linux-x64/libcodebrix_av1.so
+SHA256           : e5777edfc0f7985df49ad9103353b99c2ec0320d6fff442fd1acc143ce8d92b0
+SHA256 unstripped: 4933b8469856b498193d48252be048707f94d91a3bf6b7ec8307fcee7abdb46a
 glibc floor      : 2.27 (allowed <= 2.28)
 Dynamic deps     : libc.so.6 libm.so.6 libpthread.so.0
+Exports          : exactly the 17 codebrix_av1_* functions (unchanged)
 Smoke test       : PASSED (in the container; 1871 checks)
+Reproducibility  : built a second time at 2026-11-08 00:06:38 UTC (container run, not adopted):
+                   stripped and unstripped files byte-identical
+Warnings         : shim + smoke test 0; libaom 1 (grain_table.c fscanf, see above)
+Replaces         : the 2026-10-11 01:46 UTC build (sha256 c9561d74ea28...983e,
+                   build-id 02486087fca9..., 8283120 bytes; no stack protector,
+                   no fortify, partial RELRO)
 
 ================================================================================
-linux-arm64                                                       BUILT + PASSED
+linux-arm64                                             BUILT + PASSED (HARDENED)
 ================================================================================
-Built            : 2026-10-11 01:47:24 UTC (803 s)
+Hardening        : YES - GNU_RELRO + BIND_NOW (FLAGS BIND_NOW, FLAGS_1 NOW);
+                   __stack_chk_fail imported; fortified imports __fprintf_chk
+                   __longjmp_chk __memcpy_chk __memset_chk __snprintf_chk
+                   __vsnprintf_chk (all checked by the gate)
+Built            : 2026-11-08 00:19 UTC (2026-11-07 16:19 Pacific; 934 s, build.sh arm64)
 Built by         : linux/build.sh -> container-build.sh (qemu-aarch64 emulation)
 Network          : DISABLED during this build (interfaces: lo)
 Derived image    : codebrix-av1-build-aarch64
@@ -205,19 +264,28 @@ Assembler        : none (NEON / SVE are C intrinsics)
 libaom config    : AOM_ARCH_AARCH64 HAVE_NEON NEON_DOTPROD NEON_I8MM ARM_CRC32 SVE SVE2
                    (runtime-dispatched via the Linux hwcaps)
 File             : libcodebrix_av1.so (SONAME libcodebrix_av1.so)
-Build-id         : 7911403b856d7bd8d5fc4f7f88e47475af2338ef
-Size (stripped)  : 6501152 bytes
-Size (unstripped): 29454752 bytes -> unstripped/linux-arm64/libcodebrix_av1.so
-SHA256           : e0393473790372379dca48edbcfadc07ab16ebd0d97472d6746694b8dafab2b6
-SHA256 unstripped: dcdf5e161098c7f83bf05291fce85513c1c007e4b97deab6185b90962bfa13d8
+Build-id         : 8d0f6a074ddc99b9b7f0b3b0732c27ac5626572d
+Size (stripped)  : 6631624 bytes
+Size (unstripped): 29898600 bytes -> unstripped/linux-arm64/libcodebrix_av1.so
+SHA256           : 71887b7679b92e0611b1131debbf014dbbbbccc279059ee8baa5284e0d507394
+SHA256 unstripped: beb0f3db139c679c3aa6222612119961bf0687d25fb2a42cd7a03a4542810f40
 glibc floor      : 2.27 (allowed <= 2.28)
-Dynamic deps     : libc.so.6 libm.so.6 libpthread.so.0
+Dynamic deps     : libc.so.6 libm.so.6 libpthread.so.0 (plus the loader ld-linux-aarch64.so.1)
+Exports          : exactly the 17 codebrix_av1_* functions (unchanged)
 Smoke test       : PASSED (in the container, emulated; 1871 checks)
+Warnings         : shim + smoke test 0; libaom 1 (grain_table.c fscanf, see above)
+Replaces         : the 2026-10-11 01:47 UTC build (sha256 e0393473790372...b2b6,
+                   build-id 7911403b856d..., 6501152 bytes; no stack protector,
+                   no fortify, partial RELRO)
 
 ================================================================================
-linux-riscv64                                                     BUILT + PASSED
+linux-riscv64                                           BUILT + PASSED (HARDENED)
 ================================================================================
-Built            : 2026-10-11 02:00:47 UTC (1213 s)
+Hardening        : YES - GNU_RELRO + BIND_NOW (FLAGS_1 NOW);
+                   __stack_chk_fail imported; fortified imports __fprintf_chk
+                   __longjmp_chk __memcpy_chk __memset_chk __snprintf_chk
+                   __vsnprintf_chk (all checked by the gate)
+Built            : 2026-11-08 00:34 UTC (2026-11-07 16:34 Pacific; 1297 s, build.sh riscv64)
 Built by         : linux/build.sh -> container-build.sh (qemu-riscv64 emulation)
 Network          : DISABLED during this build (interfaces: lo)
 Derived image    : codebrix-av1-build-riscv64
@@ -231,14 +299,19 @@ libaom config    : HAVE_RVV=1 - the RVV files are compiled with -march=rv64gcv a
                    chosen at RUN time from AT_HWCAP ('v'), so the library also runs
                    on RISC-V boards without the vector extension (portable C there)
 File             : libcodebrix_av1.so (SONAME libcodebrix_av1.so)
-Build-id         : 7a7b217c37cb876aa9b09f6e0e1181b3a5557a8e
-Size (stripped)  : 3746472 bytes
-Size (unstripped): 13638896 bytes -> unstripped/linux-riscv64/libcodebrix_av1.so
-SHA256           : 152858f1171c30e01f446e4a5bc8ef36b51ba2bd5c1fd40f520c2407050f6669
-SHA256 unstripped: 9a4e8b08adc39884efb5066f933a35d34612695bd88aeceecd88f3a42b3b1989
+Build-id         : c89619a5b5e8db1fbe43ca90107ee5da4e641c42
+Size (stripped)  : 3807944 bytes
+Size (unstripped): 13813592 bytes -> unstripped/linux-riscv64/libcodebrix_av1.so
+SHA256           : 0c188b844e19094c339153087f928ce284db0ebcc4e732e08cedd616d2c983a2
+SHA256 unstripped: e62314971434943da58ed2664f5758e446b7b667b352d01a1f72892490e9c378
 glibc floor      : 2.34 (allowed <= 2.39)
-Dynamic deps     : libc.so.6 libm.so.6
+Dynamic deps     : libc.so.6 libm.so.6 (plus the loader ld-linux-riscv64-lp64d.so.1)
+Exports          : exactly the 17 codebrix_av1_* functions (unchanged)
 Smoke test       : PASSED (in the container, emulated; 1871 checks)
+Warnings         : shim + smoke test 0; libaom 1 (grain_table.c fscanf, see above)
+Replaces         : the 2026-10-11 02:00 UTC build (sha256 152858f1171c...6669,
+                   build-id 7a7b217c37cb..., 3746472 bytes; no stack protector,
+                   no fortify, no BIND_NOW)
 
 Android (the two android-* entries)
 --------------------------------------------------------------------------------
@@ -271,9 +344,14 @@ Android (the two android-* entries)
   Warnings        : 0 for both ABIs (shim, smoke test and libaom)
 
 ================================================================================
-android-arm64                                                     BUILT + PASSED
+android-arm64                                                         BUILT + PASSED (HARDENED GATE)
 ================================================================================
-Built            : 2026-10-11 01:47:05 UTC
+Hardening        : YES - GNU_RELRO + BIND_NOW + __stack_chk_fail + fortified imports
+                   (__memcpy_chk __memset_chk __vsnprintf_chk), all checked by the
+                   gate on the stripped and the unstripped file. Rebuilt 2026-11-08 00:57:11 UTC with
+                   the hardened shim: BYTE-IDENTICAL to the build below (same
+                   sha256 / build-id), because NDK 30 already applied the flags.
+Built            : 2026-11-08 00:57:11 UTC (rebuilt; first built 2026-10-11 01:47:05 UTC)
 ABI / API        : arm64-v8a / 33
 Compiler         : Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0
 libaom config    : AOM_ARCH_AARCH64 HAVE_NEON NEON_DOTPROD NEON_I8MM ARM_CRC32 SVE SVE2
@@ -289,9 +367,14 @@ NEEDED           : libc.so libdl.so libm.so
 Device smoke test: PASSED on 98271FFBA0048D (Pixel 4 XL, arm64-v8a), 2026-10-11 01:47 UTC (1871 checks)
 
 ================================================================================
-android-x64                                                       BUILT + PASSED
+android-x64                                                           BUILT + PASSED (HARDENED GATE)
 ================================================================================
-Built            : 2026-10-11 01:47:39 UTC
+Hardening        : YES - GNU_RELRO + BIND_NOW + __stack_chk_fail + fortified imports
+                   (__memcpy_chk __memset_chk __vsnprintf_chk), all checked by the
+                   gate on the stripped and the unstripped file. Rebuilt 2026-11-08 00:57:41 UTC with
+                   the hardened shim: BYTE-IDENTICAL to the build below (same
+                   sha256 / build-id), because NDK 30 already applied the flags.
+Built            : 2026-11-08 00:57:41 UTC (rebuilt; first built 2026-10-11 01:47:39 UTC)
 ABI / API        : x86_64 / 33
 Compiler         : Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0
 Assembler        : nasm 2.16.03 (vendored, built for the host)

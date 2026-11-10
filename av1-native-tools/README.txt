@@ -104,6 +104,34 @@ were adopted, so all nine RIDs are now built. They all gate themselves exactly
 as the FlacWriter ones do; if one breaks, fix it in the script and record it in
 BUILD-PROVENANCE.txt.
 
+HARDENING (every RID, set in ONE place)
+--------------------------------------------------------------------------------
+shim/CMakeLists.txt's "Hardening" block - not the platform scripts - sets the
+exploit-mitigation flags, so every build script (and build-host.sh) gets the same
+ones and a new platform script cannot forget them. They apply to every C/C++
+object (libaom's included, never to its nasm assembly) and to the shipped
+library's link:
+  Linux, Android  -fstack-protector-strong, -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2
+                  (Release only: fortify needs optimisation), -z relro -z now
+                  (full RELRO + immediate binding)
+  macOS           the same two compile flags; Mach-O has no RELRO / BIND_NOW
+                  (dyld maps __DATA_CONST read-only itself; -bind_at_load is
+                  deprecated), so there is no link flag
+  Windows         /GS (MSVC's default, restated) and /guard:cf at compile AND
+                  link time (Control Flow Guard needs both)
+Compiler defaults differ (manylinux gcc: none of these; NDK 30: all of them;
+Apple clang: plain -fstack-protector and fortify level 2 when optimising; MSVC:
+/GS only), which is why they are stated explicitly. The gates CHECK the result:
+Linux / Android - a GNU_RELRO segment, BIND_NOW / DF_1_NOW, __stack_chk_fail
+and at least one fortified __*_chk import; macOS - ___stack_chk_fail and a
+fortified ___*_chk import; Windows - the GUARD_CF DLL characteristic (plus
+DYNAMIC_BASE + NX_COMPAT). Each BUILD-INFO.txt records what was found. With
+glibc's fortified headers libaom's aom_dsp/grain_table.c gives one
+-Wunused-result warning (upstream code; left as is). The library only encodes
+the caller's own frames, so there is no untrusted-input surface beyond that;
+the flags are defence in depth. A Debug configuration drops only the fortify
+define.
+
 HOW TO REBUILD
 --------------------------------------------------------------------------------
   cd av1-native-tools/linux   && ./build.sh            # all three Linux RIDs
@@ -120,9 +148,9 @@ longer. Never kill a build that is merely slow.
 Every script: copies aom/ shim/ to scratch (patches applied there), configures
 shim/CMakeLists.txt with -DCBA_BUILD_SMOKE_TEST=ON and builds the two targets
 codebrix_av1 + codebrix_av1_smoke, keeps an unstripped twin, strips, writes
-LICENSE-Aom.txt beside the binary, runs THE GATE (architecture, exact exports,
-system-only dependencies, glibc floor / 16 KB alignment / deployment target as
-the platform needs, third_party objects == fastfeat + vector, nasm used on x64,
+LICENSE-Aom.txt beside the binary, runs THE GATE (architecture, hardening,
+exact exports, system-only dependencies, glibc floor / 16 KB alignment /
+deployment target as the platform needs, third_party objects == fastfeat + vector, nasm used on x64,
 licence file, and the smoke test against the STAGED file), writes
 output/<rid>/BUILD-INFO.txt (including the libaom SIMD configuration the RID
 got), and - only when the gate passed - ADOPTS the result: copies <binary> +

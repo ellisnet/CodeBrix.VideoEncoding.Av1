@@ -82,6 +82,9 @@ src/CodeBrix.VideoEncoding.Av1/
     Internal/Av1BitReader.cs         f(n) / uvlc / leb128 reader
     Internal/Av1SequenceHeaderReader.cs   sequence_header_obu() parser
     Internal/Av1ConfigurationRecord.cs    av1C builder
+    Internal/Av1NativeOutput.cs      the boundary checks: native lengths, copies
+                                     and the sequence header OBU, and the
+                                     planes handed to the native side
     Interop/Av1Library.cs            native loader + DllImportResolver
     Interop/Av1Native.cs             LibraryImport declarations (the header)
     Interop/Av1EncoderHandle.cs      SafeHandle over the native encoder
@@ -199,7 +202,10 @@ functions of codebrix_av1.h. The x86-64 builds assemble libaom's SIMD code
 with nasm, built from the vendored av1-native-tools/nasm/ (a build-time tool,
 never shipped). licenses/compose-license-aom.sh writes LICENSE-Aom.txt (libaom
 LICENSE + PATENTS + the notices of the third-party code actually linked),
-identical bytes for every RID.
+identical bytes for every RID. Exploit-mitigation flags (stack protector,
+_FORTIFY_SOURCE=2, full RELRO + immediate binding, Control Flow Guard on
+Windows) are set once, for every platform, in shim/CMakeLists.txt, and every
+gate checks they took - see "HARDENING" in av1-native-tools/README.txt.
 
 Build matrix - which machine builds which RID:
 
@@ -343,6 +349,54 @@ Two git traps around the vendored trees:
   which must list nothing but aom/.gitignore itself.
 
 
+SECURITY RE-VENDOR CHECKLIST
+============================
+libaom is VENDORED and statically linked into every native: no operating system
+update ever patches it. A libaom security fix reaches users only when this
+repository re-vendors, rebuilds and republishes. (The encoder only reads the
+caller's own frames - no untrusted bitstream is parsed - so the exposure is
+small, but the habit is the same as for the decoder repositories.)
+
+BEFORE EVERY PUBLISH, check whether libaom has released anything newer than the
+vendored version (av1-native-tools/UPSTREAM.txt names it), and read what the
+newer releases fixed:
+  * aom/CHANGELOG of the newer release - libaom lists its security and bug
+    fixes there per release (often with CVE or bug-tracker numbers)
+  * the release tags:      https://aomedia.googlesource.com/aom/+refs
+  * the release tarballs:  https://storage.googleapis.com/aom-releases/
+  * the AOM issue tracker: https://aomedia.issues.chromium.org/
+  * CVE databases, searched for "libaom" / "aom":
+                           https://osv.dev/  and  https://nvd.nist.gov/
+  * the Chrome release notes (https://chromereleases.googleblog.com/): Chrome
+    ships libaom, so a libaom security fix often appears there first as a
+    "Security Fix" entry naming libaom or AV1.
+nasm is a BUILD TOOL only (nothing of it is in a shipped binary); a nasm fix
+matters only if it changes the code it generates - no security re-vendor needed.
+
+WHEN A NEWER RELEASE FIXES A SECURITY ISSUE in code this build compiles (the
+ENCODER side, aom_dsp, aom_scale, aom_util, aom_mem, aom_ports, third_party
+fastfeat / vector; decoder-only fixes do not apply - CONFIG_AV1_DECODER=0):
+  1. Re-vendor: download the new release tarball (+ its .asc) into
+     av1-native-tools/upstream-downloads/, verify it the way UPSTREAM.txt
+     describes (signature + the second-source tree comparison), replace aom/
+     with the unmodified unpacked tree, and update UPSTREAM.txt, the version and
+     sha256 pins in av1-native-tools/linux/pins.env (and AOM_VERSION in
+     android/build.sh), THIRD-PARTY-NOTICES.txt and the "git traps" steps above.
+  2. Re-run licenses/compose-license-aom.sh --write and review the diff (a new
+     third_party directory or copyright line must be handled, never ignored).
+  3. Rebuild EVERY RID in the build matrix above, not only the ones that are
+     convenient - a package that mixes old and new libaom is not fixed:
+     linux/build.sh (all three), android/build.sh (both), then Jeremy runs the
+     Windows and macOS scripts. Every gate must pass in full, hardening checks
+     included; record each build in av1-native-tools/BUILD-PROVENANCE.txt.
+  4. Run the full test suite, Debug and Release, against the new natives.
+  5. Republish the package, and say in the release notes which libaom version
+     and which fix it carries.
+If a fix is needed before upstream releases it, it goes into
+av1-native-tools/patches/ (applied to the scratch copy by every script - see
+patches/README.txt), never into aom/ itself.
+
+
 NOTES
 =====
 - Encode after Flush throws InvalidOperationException; every call after
@@ -352,6 +406,17 @@ NOTES
   are fresh arrays; nothing managed is retained between calls.
 - PacketsProduced counts packets HANDED OUT by TryReadPacket (Core's
   definition), not the native packets_produced.
+- THE MANAGED SIDE NEVER TRUSTS A NATIVE SIZE (Internal/Av1NativeOutput.cs):
+  a packet length must be positive before an array is sized from it; the
+  sequence header length must be positive and within a small fixed bound;
+  every copy must return exactly the length described beforehand (the
+  destination is always sized from that length, so the native side is never
+  given more room than it claimed); the sequence header OBU must parse as
+  exactly one well-formed sequence header OBU. Each failure is an
+  Av1EncoderException (NativeCode -6). In the other direction, every plane's
+  memory is checked against the rows and row bytes the native encoder reads
+  (ArgumentException) before its address is handed over - the Core frame
+  factories already guarantee it; the check keeps the boundary self-sufficient.
 - Known native behaviours, documented and tested where they matter:
   * GoodQuality usage puts an extra key frame right after each forced one
     (libaom's two-pass-strategy key-frame search counts the forced frame

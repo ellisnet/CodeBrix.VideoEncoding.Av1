@@ -148,7 +148,10 @@ public sealed class Av1Encoder : IVideoEncoder
     }
 
     /// <inheritdoc />
-    /// <exception cref="ArgumentException">The frame is empty, or its size, layout or bit depth differs from the request.</exception>
+    /// <exception cref="ArgumentException">
+    /// The frame is empty, its size, layout or bit depth differs from the request, or one of its planes holds less than
+    /// the encoder reads from it.
+    /// </exception>
     /// <exception cref="InvalidOperationException"><see cref="Flush" /> has been called.</exception>
     /// <exception cref="ObjectDisposedException">The encoder has been disposed.</exception>
     /// <exception cref="Av1EncoderException">The native encoder failed.</exception>
@@ -157,6 +160,7 @@ public sealed class Av1Encoder : IVideoEncoder
         ThrowIfDisposed();
         if (flushed) throw new InvalidOperationException("The encoder has been flushed; no more frames can be encoded.");
         CheckFrame(frame);
+        CheckPlanes(frame);
         Start();
 
         VideoPlane y = frame.Y;
@@ -261,6 +265,22 @@ public sealed class Av1Encoder : IVideoEncoder
             throw new ArgumentException($"The frame is {frame.BitDepth}-bit; this encoder was created for {Request.BitDepth}-bit.", nameof(frame));
     }
 
+    // What the native encoder reads through the plane pointers: width x height samples of luma and, unless
+    // monochrome, the chroma planes the layout implies. Checked against the planes' actual memory, so a pointer
+    // is never handed over to less memory than the native side will read.
+    private void CheckPlanes(in VideoFrameData frame)
+    {
+        int bytesPerSample = settings.BitDepth > 8 ? 2 : 1;
+        Av1NativeOutput.CheckPlane(frame.Y, settings.Width * bytesPerSample, settings.Height, "Y");
+        if (settings.Layout == Av1Constants.LayoutMonochrome) return;
+
+        bool subsampled = settings.Layout == Av1Constants.LayoutI420;
+        int chromaWidth = subsampled ? (settings.Width + 1) / 2 : settings.Width;
+        int chromaHeight = subsampled ? (settings.Height + 1) / 2 : settings.Height;
+        Av1NativeOutput.CheckPlane(frame.U, chromaWidth * bytesPerSample, chromaHeight, "U");
+        Av1NativeOutput.CheckPlane(frame.V, chromaWidth * bytesPerSample, chromaHeight, "V");
+    }
+
     private Av1EncoderHandle Create()
     {
         IntPtr created = IntPtr.Zero;
@@ -355,7 +375,7 @@ public sealed class Av1Encoder : IVideoEncoder
         int length = Av1Native.EncoderSequenceHeaderLength(native);
         if (length == Av1Result.InvalidState) return;
         ReadOnlyMemory<byte> obu = ReadSequenceHeader(native, length);
-        Av1SequenceHeaderInfo info = Av1SequenceHeaderReader.ReadObu(obu.Span);
+        Av1SequenceHeaderInfo info = Av1NativeOutput.ParseSequenceHeader(obu.Span);
         configurationRecord = Av1ConfigurationRecord.Build(info, obu.Span);
         sequenceHeader = info;
         sequenceHeaderObu = obu;
@@ -364,7 +384,7 @@ public sealed class Av1Encoder : IVideoEncoder
     private static ReadOnlyMemory<byte> ReadSequenceHeader(IntPtr native, int length)
     {
         Av1Result.ThrowIfFailed(length, "reading the sequence header length", native);
-        if (length == 0) throw new Av1EncoderException("The native encoder produced an empty sequence header.", Av1Result.AomFault, string.Empty);
+        Av1NativeOutput.CheckSequenceHeaderLength(length);
 
         byte[] obu = new byte[length];
         int copied;
@@ -377,7 +397,8 @@ public sealed class Av1Encoder : IVideoEncoder
         }
 
         Av1Result.ThrowIfFailed(copied, "reading the sequence header", native);
-        return copied == obu.Length ? obu : obu.AsMemory(0, copied);
+        Av1NativeOutput.CheckCopied(copied, length, "sequence header");
+        return obu;
     }
 
     private void Drain()
@@ -399,6 +420,7 @@ public sealed class Av1Encoder : IVideoEncoder
             }
 
             Av1Result.ThrowIfFailed(code, "describing a packet", native);
+            Av1NativeOutput.CheckPacketLength(length);
 
             byte[] data = new byte[length];
             int copied;
@@ -411,13 +433,7 @@ public sealed class Av1Encoder : IVideoEncoder
             }
 
             Av1Result.ThrowIfFailed(copied, "reading a packet", native);
-            if (copied != length)
-            {
-                throw new Av1EncoderException(
-                    $"The native encoder described a {length}-byte packet but copied {copied} bytes.",
-                    Av1Result.AomFault,
-                    string.Empty);
-            }
+            Av1NativeOutput.CheckCopied(copied, length, "packet");
 
             if (sequenceHeaderObu.IsEmpty) TryReadSequenceHeader(handle);
             packets.Enqueue(new EncodedVideoPacket(data, Request.FrameRate.TimestampOf(pts), pts, key != 0));
