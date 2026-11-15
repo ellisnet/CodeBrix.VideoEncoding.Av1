@@ -24,10 +24,12 @@
 #   complete gate (1871-check smoke test included) and adopted - see ../BUILD-PROVENANCE.txt. If
 #   something breaks on another machine, fix it IN THE SCRIPT and record it there.
 #
-#   CHANGED 2026-11-07 on Linux, NOT YET RUN ON A MAC: ../shim/CMakeLists.txt now adds
+#   CHANGED 2026-11-07 on Linux: ../shim/CMakeLists.txt now adds
 #   -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 to every C/C++ object (its
 #   "Hardening" block), and the gate (step 5b) requires ___stack_chk_fail and at least one fortified
 #   ___*_chk import (both were already present in the 2026-10-11 dylibs through Apple's defaults).
+#   RUN ON THE MAC 2026-11-15 (macOS 27.2.1, Xcode 27.2, cmake 4.4.5): both architecture scripts ran
+#   UNCHANGED, passed the complete gate, step 5b included, and adopted - see ../BUILD-PROVENANCE.txt.
 #
 # Everything it needs is in this repository: ../aom (the unmodified libaom 3.15.2 release tree),
 # ../shim (the codebrix_av1 shim, its CMakeLists.txt and smoke-test.c), ../patches (empty), and

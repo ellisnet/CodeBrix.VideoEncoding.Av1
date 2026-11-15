@@ -57,9 +57,9 @@ Common to every entry below
                     (gcc/clang) or /GS /guard:cf (MSVC), and links the library
                     with -z relro -z now (Linux/Android) or /guard:cf (Windows);
                     every gate checks the result. ONLY THE ENTRIES MARKED
-                    "(HARDENED)" BELOW WERE BUILT WITH IT - the others are
-                    the 2026-10-10/11 builds and still need a rebuild (see
-                    "Hardening rebuild status" right below).
+                    "(HARDENED)" BELOW WERE BUILT WITH IT - the others (win-x64,
+                    win-arm64) are the 2026-10-10 builds and still need a rebuild
+                    (see "Hardening rebuild status" right below).
   Patches applied : NONE. patches/ is empty.
   Shipped names   : libcodebrix_av1.so / codebrix_av1.dll /
                     libcodebrix_av1.dylib - unversioned (SONAME/install name
@@ -92,13 +92,21 @@ Hardening rebuild status (2026-11-07)
                     four, so the results are BYTE-IDENTICAL to the 2026-10-11
                     files (same sha256 and build-id): the files under
                     src/.../runtimes and unstripped/ did not change.
-  win-x64, win-arm64, osx-arm64, osx-x64
-                  : OLD (pre-hardening) builds of 2026-10-10/11 - still the files
+  osx-arm64, osx-x64
+                  : REBUILT with the hardening flags 2026-11-15 17:59 / 18:00 UTC
+                    on Jeremy's Apple Silicon Mac, complete gate passed
+                    (___stack_chk_fail + fortified ___memcpy_chk ___memset_chk,
+                    exact exports, minos, signature, 1871-check smoke test - x64
+                    under Rosetta 2) and adopted. Their imports are the same as
+                    the 2026-10-11 builds' (Apple's defaults already gave plain
+                    -fstack-protector and fortify level 2); what changed is the
+                    stack protector level (-strong) and that both are now
+                    explicit. Entries below.
+  win-x64, win-arm64
+                  : OLD (pre-hardening) builds of 2026-10-10 - still the files
                     under src/.../runtimes. Measured on those files 2026-11-07:
-                    win-* /GS but NO GUARD_CF; osx-* stack protector (Apple
-                    default -fstack-protector) and fortified ___memcpy_chk /
-                    ___memset_chk (SDK default). Rebuild each (on Jeremy's
-                    machines) and replace its block below.
+                    /GS but NO GUARD_CF. Rebuild each (on Jeremy's Windows
+                    machine) and replace its block below.
 
 Known libaom behaviours (libaom 3.15.2, measured 2026-10-10)
 --------------------------------------------------------------------------------
@@ -601,6 +609,20 @@ macOS (the two osx-* entries)
                     assumes the platform; the final dylib's own LC_BUILD_VERSION
                     was CHECKED at minos 10.14, so the floor is unaffected. The
                     shim and the smoke test compiled with 0 warnings on both.
+  Hardened rebuild: 2026-11-15 17:59 / 18:00 UTC, same Mac, now macOS 27.2.1
+                    (26B131), Xcode 27.2 (27B52), Apple clang 21.0.0
+                    (clang-2100.4.1.1), ld PROJECT:ld-27106.1, macOS 27.2 SDK,
+                    cmake 4.4.5 (Homebrew), NASM 3.02, /usr/bin/perl 5.34.1.
+                    Both scripts ran UNCHANGED with the 2026-11-07 hardening
+                    block in shim/CMakeLists.txt and passed the complete gate,
+                    its new step 5b included. Imports are identical to the
+                    2026-10-11 dylibs (___stack_chk_fail ___memcpy_chk
+                    ___memset_chk - Apple's defaults already gave both); the
+                    -strong level shows in the code instead: ___stack_chk_fail
+                    call sites (otool -tvV) rose from 1262 to 1447 (arm64) and
+                    from 1040 to 1390 (x64). Warnings exactly as on the first
+                    run: arm64 0, x64 the same 16 ld "no platform load command"
+                    lines and nothing else.
   Reproducibility : not re-measured for libaom; the Vorbis finding applies: ld
                     derives LC_UUID from output that includes the N_OSO stabs'
                     .o timestamps, so two builds of the same source ship the same
@@ -616,14 +638,17 @@ macOS (the two osx-* entries)
                     LC_UUID equal stripped/unstripped, smoke test.
 
 ================================================================================
-osx-arm64                                                         BUILT + PASSED
+osx-arm64                                               BUILT + PASSED (HARDENED)
 ================================================================================
-Built            : 2026-10-11 04:55:33 UTC (40 s)
-Built by         : macos/build-osx-arm64.sh (route: native, Apple Silicon)
-Build host       : the Apple Silicon Mac above (macOS 27.0.1, arm64)
-Compiler / SDK   : Apple clang version 21.0.0 (clang-2100.3.34.2) / macOS 27.0 SDK
-                   (Xcode 27.0, 27A266a); perl 5.34.1; no assembler (no x86 assembly)
-cmake            : 4.4.3, generator "Unix Makefiles", AOM_TARGET_CPU=arm64,
+Hardening        : YES - -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2
+                   (shim/CMakeLists.txt); gate 5b: ___stack_chk_fail imported, fortified
+                   ___memcpy_chk ___memset_chk. Mach-O has no RELRO / BIND_NOW to set.
+Built            : 2026-11-15 17:59:42 UTC (2026-11-15 09:59 Pacific; 47 s)
+Built by         : macos/build-osx-arm64.sh (route: native, Apple Silicon) - script unchanged
+Build host       : the Apple Silicon Mac above (macOS 27.2.1, 26B131, arm64)
+Compiler / SDK   : Apple clang version 21.0.0 (clang-2100.4.1.1) / macOS 27.2 SDK
+                   (Xcode 27.2, 27B52); perl 5.34.1; no assembler (no x86 assembly)
+cmake            : 4.4.5, generator "Unix Makefiles", AOM_TARGET_CPU=arm64,
                    CMAKE_OSX_ARCHITECTURES=arm64, CMAKE_OSX_DEPLOYMENT_TARGET=11.0,
                    CMAKE_BUILD_TYPE=Release, CBA_BUILD_SMOKE_TEST=ON
 libaom config    : AOM_ARCH_AARCH64=1 AOM_ARCH_ARM=1 HAVE_NEON=1 HAVE_ARM_CRC32=1
@@ -631,40 +656,50 @@ libaom config    : AOM_ARCH_AARCH64=1 AOM_ARCH_ARM=1 HAVE_NEON=1 HAVE_ARM_CRC32=
                    CONFIG_RUNTIME_CPU_DETECT=1 CONFIG_MULTITHREAD=1 CONFIG_PIC=1
                    CONFIG_AV1_ENCODER=1 CONFIG_AV1_DECODER=0 CONFIG_AV1_HIGHBITDEPTH=1
                    CONFIG_LIBYUV=0 CONFIG_WEBM_IO=0 HAVE_PTHREAD_H=1
-                   HAVE_PTHREAD_SETNAME_NP=1 HAVE_UNISTD_H=1
+                   HAVE_PTHREAD_SETNAME_NP=1 HAVE_UNISTD_H=1 (unchanged)
 third_party      : fastfeat vector (exactly)
 File             : libcodebrix_av1.dylib - Mach-O 64-bit arm64, thin (lipo: non-fat);
                    install name @rpath/libcodebrix_av1.dylib; no LC_RPATH
 Minimum macOS    : 11.0 (checked: LC_BUILD_VERSION minos 11.0; 0 -Wunguarded-availability
                    warnings; 0 weak imports)
-Size (signed)    : 6171904 bytes (strip -x, then codesign --sign -; signature valid)
-SHA256           : b08206c03429049f0373de54ea039e52d65261fa58240bb60aa0f59faf2ea2bf
-LC_UUID          : 1D2429E0-B2AE-325C-8F24-D6E792B04F01 (equal in the stripped and the
+Size (signed)    : 6171936 bytes (strip -x, then codesign --sign -; signature valid)
+SHA256           : 838c44e2cdf1a3c244d9887ab65b247898a523ae7e86ff7edddcffad3dca08fd
+LC_UUID          : 4B458446-3D2D-3569-8B38-D8E68E056918 (equal in the stripped and the
                    unstripped file)
-Unstripped       : 6932088 bytes -> unstripped/osx-arm64/libcodebrix_av1.dylib
-                   sha256 3d7abdd6612d6ef16508d113b99bfc64612fed432dcc1b4f7618ed256c070b72
+Unstripped       : 6932120 bytes -> unstripped/osx-arm64/libcodebrix_av1.dylib
+                   sha256 80f86344121c9cafa12d19d39b9a31ea48a1eab7e30b1906542d3071ccc6d2e2
 Exports          : exactly the 17 codebrix_av1_* functions (shim/codebrix_av1.exports)
 Dependencies     : /usr/lib/libSystem.B.dylib only
 Build warnings   : 0 (shim + smoke test 0; libaom 0)
 Smoke test       : PASSED on the build host (1871 checks, 0 failed, SMOKE TEST PASSED, exit 0)
-Managed proof    : dotnet test (xUnit v3, 254 tests, 0 skipped; round trips decoded with the
-                   published CodeBrix.VideoPlayback.Dav1d; .NET SDK 10.0.401, arm64) passed
-                   on the build host against this exact file (sha256 above - the copy in the
-                   test output was checked, and no stray dylib sat in the test bin root),
-                   loaded through the library's own resolver from runtimes/osx-arm64/native/,
-                   2026-10-11 UTC
+Managed proof    : dotnet test (xUnit v3, 288 tests, 0 failed, 0 skipped; round trips decoded
+                   with the published CodeBrix.VideoPlayback.Dav1d; .NET SDK 11.0.100 running
+                   the net10.0 test host, arm64) passed in Debug AND Release on the build host
+                   against this exact file (the copy under the test output's
+                   runtimes/osx-arm64/native/ was checked by sha256, and no stray dylib sat in
+                   the test bin root), 2026-11-15 UTC. (Release was run with
+                   --project tests/CodeBrix.VideoEncoding.Av1.Tests/...csproj: in Release,
+                   `dotnet test --solution` stops at the Android samples/Av1Diagnostics
+                   project asking which device to use.)
+Replaces         : the 2026-10-11 04:55:33 UTC build (sha256 b08206c03429...a2bf, LC_UUID
+                   1D2429E0-B2AE-325C-8F24-D6E792B04F01, 6171904 bytes; Apple's default
+                   plain -fstack-protector - 1262 ___stack_chk_fail call sites against 1447
+                   now)
 
 ================================================================================
-osx-x64                                                           BUILT + PASSED
+osx-x64                                                 BUILT + PASSED (HARDENED)
 ================================================================================
-Built            : 2026-10-11 04:56:13 UTC (52 s)
+Hardening        : YES - -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2
+                   (shim/CMakeLists.txt); gate 5b: ___stack_chk_fail imported, fortified
+                   ___memcpy_chk ___memset_chk. Mach-O has no RELRO / BIND_NOW to set.
+Built            : 2026-11-15 18:00:36 UTC (2026-11-15 10:00 Pacific; 60 s)
 Built by         : macos/build-osx-x64.sh (route: cross-compiled on arm64 via
-                   CMAKE_OSX_ARCHITECTURES=x86_64, verified under Rosetta 2)
-Build host       : the Apple Silicon Mac above (macOS 27.0.1, arm64)
-Compiler / SDK   : Apple clang version 21.0.0 (clang-2100.3.34.2) / macOS 27.0 SDK
-                   (Xcode 27.0, 27A266a); perl 5.34.1; NASM 3.02 (/opt/homebrew/bin/nasm,
+                   CMAKE_OSX_ARCHITECTURES=x86_64, verified under Rosetta 2) - script unchanged
+Build host       : the Apple Silicon Mac above (macOS 27.2.1, 26B131, arm64)
+Compiler / SDK   : Apple clang version 21.0.0 (clang-2100.4.1.1) / macOS 27.2 SDK
+                   (Xcode 27.2, 27B52); perl 5.34.1; NASM 3.02 (/opt/homebrew/bin/nasm,
                    Homebrew) - the gate confirmed libaom's assembly was built with it
-cmake            : 4.4.3, generator "Unix Makefiles", AOM_TARGET_CPU=x86_64,
+cmake            : 4.4.5, generator "Unix Makefiles", AOM_TARGET_CPU=x86_64,
                    CMAKE_OSX_ARCHITECTURES=x86_64, CMAKE_OSX_DEPLOYMENT_TARGET=10.14,
                    CMAKE_BUILD_TYPE=Release, CBA_BUILD_SMOKE_TEST=ON
 libaom config    : AOM_ARCH_X86_64=1 HAVE_MMX=1 HAVE_SSE=1 HAVE_SSE2=1 HAVE_SSE3=1
@@ -672,18 +707,18 @@ libaom config    : AOM_ARCH_X86_64=1 HAVE_MMX=1 HAVE_SSE=1 HAVE_SSE2=1 HAVE_SSE3
                    HAVE_AVX512=1 CONFIG_RUNTIME_CPU_DETECT=1 CONFIG_MULTITHREAD=1
                    CONFIG_PIC=1 CONFIG_AV1_ENCODER=1 CONFIG_AV1_DECODER=0
                    CONFIG_AV1_HIGHBITDEPTH=1 CONFIG_LIBYUV=0 CONFIG_WEBM_IO=0
-                   HAVE_PTHREAD_H=1 HAVE_PTHREAD_SETNAME_NP=1 HAVE_UNISTD_H=1
+                   HAVE_PTHREAD_H=1 HAVE_PTHREAD_SETNAME_NP=1 HAVE_UNISTD_H=1 (unchanged)
 third_party      : fastfeat vector (exactly; x86inc.asm is included by the .asm files)
 File             : libcodebrix_av1.dylib - Mach-O 64-bit x86_64, thin (lipo: non-fat);
                    install name @rpath/libcodebrix_av1.dylib; no LC_RPATH
 Minimum macOS    : 10.14 (checked: LC_BUILD_VERSION minos 10.14; 0 -Wunguarded-availability
                    warnings; 0 weak imports)
-Size (signed)    : 9377584 bytes (strip -x, then codesign --sign -; signature valid)
-SHA256           : 545bb2087dde75fe6303ed4228ec74549e5e5661304e98ffb3ec62a7d70a05c3
-LC_UUID          : 3E568EB3-DAC2-3E99-9CB9-BB18C83C083A (equal in the stripped and the
+Size (signed)    : 9394144 bytes (strip -x, then codesign --sign -; signature valid)
+SHA256           : 1ab3afdcefdc8c91f455d931981251bfe85510c8bc44efffc67baaabdf581782
+LC_UUID          : 3CC68547-78D8-3D47-9164-CECE3FF360BA (equal in the stripped and the
                    unstripped file)
-Unstripped       : 10218520 bytes -> unstripped/osx-x64/libcodebrix_av1.dylib
-                   sha256 396c016cf97344715562e53ee48bf0135b63e203a614595a4bc455dbd9aef15c
+Unstripped       : 10234960 bytes -> unstripped/osx-x64/libcodebrix_av1.dylib
+                   sha256 42ccc23091f02005366f43d363343adce534b221dbb473dea2cba682c0f39496
 Exports          : exactly the 17 codebrix_av1_* functions (shim/codebrix_av1.exports)
 Dependencies     : /usr/lib/libSystem.B.dylib only
 Build warnings   : 16, all ld "no platform load command found in 'libaom.a(<x>.asm.o)',
@@ -693,9 +728,13 @@ Smoke test       : PASSED on the build host under Rosetta 2 (1871 checks, 0 fail
                    TEST PASSED, exit 0): the x86_64 smoke-test program and the staged dylib
                    both ran translated, so libaom's runtime cpuid dispatch saw Rosetta's
                    CPU feature set, not an Intel Mac's
-Managed proof    : NOT RUN - this Mac has only the arm64 .NET SDK, which cannot load an
-                   x86_64 dylib. An x64 .NET 10 SDK under Rosetta 2, or an Intel Mac, would
-                   give the equivalent of the osx-arm64 line.
+Managed proof    : NOT RUN - this Mac has only arm64 .NET SDKs (10.0.404, 11.0.100), which
+                   cannot load an x86_64 dylib. An x64 .NET 10 SDK under Rosetta 2, or an
+                   Intel Mac, would give the equivalent of the osx-arm64 line.
+Replaces         : the 2026-10-11 04:56:13 UTC build (sha256 545bb2087dde...05c3, LC_UUID
+                   3E568EB3-DAC2-3E99-9CB9-BB18C83C083A, 9377584 bytes; Apple's default
+                   plain -fstack-protector - 1040 ___stack_chk_fail call sites against 1390
+                   now)
 
 Host build (NOT shipped)
 --------------------------------------------------------------------------------

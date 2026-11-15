@@ -102,7 +102,10 @@ Apple Silicon Mac (macOS 27.0.1, Xcode 27.0, cmake 4.4.3, /usr/bin/perl, NASM
 3.02 from Homebrew, Rosetta 2): both ran UNCHANGED, passed the complete gate and
 were adopted, so all nine RIDs are now built. They all gate themselves exactly
 as the FlacWriter ones do; if one breaks, fix it in the script and record it in
-BUILD-PROVENANCE.txt.
+BUILD-PROVENANCE.txt. Both macOS scripts ran again, unchanged, on 2026-11-15 on
+the same Mac (macOS 27.2.1, Xcode 27.2, cmake 4.4.5) for the hardened rebuild:
+complete gate passed, both slices adopted. The two Windows RIDs are now the only
+pre-hardening binaries in runtimes/.
 
 HARDENING (every RID, set in ONE place)
 --------------------------------------------------------------------------------
