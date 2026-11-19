@@ -56,10 +56,10 @@ Common to every entry below
                     -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2
                     (gcc/clang) or /GS /guard:cf (MSVC), and links the library
                     with -z relro -z now (Linux/Android) or /guard:cf (Windows);
-                    every gate checks the result. ONLY THE ENTRIES MARKED
-                    "(HARDENED)" BELOW WERE BUILT WITH IT - the others (win-x64,
-                    win-arm64) are the 2026-10-10 builds and still need a rebuild
-                    (see "Hardening rebuild status" right below).
+                    every gate checks the result. EVERY ENTRY BELOW IS NOW
+                    "(HARDENED)": the two Windows RIDs, the last pre-hardening
+                    files, were rebuilt on 2026-11-19 UTC (see "Hardening
+                    rebuild status" right below).
   Patches applied : NONE. patches/ is empty.
   Shipped names   : libcodebrix_av1.so / codebrix_av1.dll /
                     libcodebrix_av1.dylib - unversioned (SONAME/install name
@@ -103,10 +103,15 @@ Hardening rebuild status (2026-11-07)
                     stack protector level (-strong) and that both are now
                     explicit. Entries below.
   win-x64, win-arm64
-                  : OLD (pre-hardening) builds of 2026-10-10 - still the files
-                    under src/.../runtimes. Measured on those files 2026-11-07:
-                    /GS but NO GUARD_CF. Rebuild each (on Jeremy's Windows
-                    machine) and replace its block below.
+                  : REBUILT with the hardening flags 2026-11-19 05:15 / 05:17 UTC
+                    on Jeremy's x64 Windows machine (the 2026-10-10 files, measured
+                    2026-11-07, had /GS but NO GUARD_CF). Both scripts ran
+                    UNCHANGED. win-x64 passed the complete gate (GUARD_CF set,
+                    DllCharacteristics 0x4160, security cookie, exact exports,
+                    1871-check smoke test) and the managed suite; win-arm64 was
+                    cross-built again (-AdoptCrossBuild): every static check
+                    passed, GUARD_CF included, and its smoke test is still UNRUN
+                    pending ARM64 hardware. Entries below.
 
 Known libaom behaviours (libaom 3.15.2, measured 2026-10-10)
 --------------------------------------------------------------------------------
@@ -439,6 +444,24 @@ Windows (the two win-* entries)
                     anywhere - neither in the scripts nor in the shim or smoke
                     test. (The FlacWriter run's smoke-test fix - WIN32_LEAN_AND_MEAN
                     and no Windows-macro identifiers - was already carried over.)
+  Hardened rebuild: 2026-11-19 05:15 UTC (x64) / 05:17 UTC (ARM64), same desktop,
+                    now Visual Studio Professional 2026 18.12.1
+                    [18.12.12412.261], MSVC toolset 14.52.37025 (cl 19.52.37029,
+                    linker 14.52), Windows SDK 10.0.26100.0, cmake 4.4.3 (pip
+                    wheel, %APPDATA%\Python\Python314\Scripts), Strawberry Perl
+                    5.42.3, NASM 3.02, PowerShell 7. Both scripts ran UNCHANGED
+                    with the 2026-11-07 hardening block in shim/CMakeLists.txt;
+                    win-x64 passed the complete gate, win-arm64 every static check
+                    (adopted with -AdoptCrossBuild). The build PATH was the
+                    registry Machine + User PATH with C:\Strawberry\c\bin removed
+                    (Strawberry's MinGW cmake/ninja/nasm/ccache must not shadow
+                    the tools above; perl\bin stays). Build-warning totals were
+                    the same as on the first run: 44 (x64) and 31 (ARM64).
+                    Both DLLs came out SMALLER than the 2026-10-11 builds
+                    (x64 10560512 -> 8893952 bytes, ARM64 8182272 -> 6700032)
+                    with the same exports, libaom configuration and third_party
+                    set; the toolset moved from 14.51 to 14.52 in between, and the
+                    smoke test and managed suite (x64) pass on the new files.
   Build warnings  : x64 42 and ARM64 29 x MSBuild MSB8029 ("Intermediate
                     directory ... under the Temporary directory", one per
                     project, because -BuildRoot defaults to %TEMP%; every build is
@@ -478,9 +501,11 @@ Windows (the two win-* entries)
                     CONFIG_AV1_HIGHBITDEPTH=1 CONFIG_MULTITHREAD=1 (Win32 threads)
                     CONFIG_PIC=1 CONFIG_LIBYUV=0 CONFIG_WEBM_IO=0; third_party
                     compiled: exactly fastfeat + vector.
-  PE facts        : PE32+, linker 14.51, DllCharacteristics 0x0160
-                    (HIGH_ENTROPY_VA, DYNAMIC_BASE, NX_COMPAT), /GS on every
-                    object, not Authenticode-signed; the pdb is referenced by
+  PE facts        : PE32+, linker 14.52 (the 2026-10-11 builds: 14.51),
+                    DllCharacteristics 0x4160 (GUARD_CF, HIGH_ENTROPY_VA,
+                    DYNAMIC_BASE, NX_COMPAT; the pre-hardening builds were
+                    0x0160), /GS and /guard:cf on every C/C++ object, not
+                    Authenticode-signed; the pdb is referenced by
                     bare file name (CodeView RSDS record "codebrix_av1.pdb"), so
                     no build-machine path is in the DLL.
   Gate            : PE machine (header + dumpbin), exact exports, dependents
@@ -490,51 +515,66 @@ Windows (the two win-* entries)
                     aom\), LoadLibrary smoke test by full path.
 
 ================================================================================
-win-x64                                                           BUILT + PASSED
+win-x64                                                 BUILT + PASSED (HARDENED)
 ================================================================================
-Built            : 2026-10-11 02:53:53 UTC (129 s)
-Built by         : windows\build-win-x64.ps1 (route: native, x64 host)
-Build host       : the x64 desktop above (vcvarsall.bat x64)
-Visual Studio/cl : Visual Studio Professional 2026 18.10.3 / cl 19.51.36260 for x64
+Hardening        : YES - /GS /guard:cf on every C/C++ object, libaom's included, and
+                   /guard:cf at link (shim/CMakeLists.txt); gate: GUARD_CF set,
+                   DllCharacteristics 0x4160 (+ DYNAMIC_BASE, NX_COMPAT, HIGH_ENTROPY_VA),
+                   Security Cookie in the load configuration, Guard Flags 10017500
+Built            : 2026-11-19 05:15:46 UTC (104 s)
+Built by         : windows\build-win-x64.ps1 (route: native, x64 host) - script unchanged
+Build host       : the x64 desktop above (Windows 11 Pro 10.0.26300, vcvarsall.bat x64)
+Visual Studio/cl : Visual Studio Professional 2026 18.12.1 [18.12.12412.261] /
+                   cl 19.52.37029 for x64 (toolset 14.52.37025), Windows SDK 10.0.26100.0
 cmake / perl     : cmake 4.4.3, generator "Visual Studio 18 2026" -A x64 /
                    Strawberry Perl 5.42.3
 Assembler        : NASM 3.02 (C:\Users\jerem\AppData\Local\bin\NASM\nasm.exe)
 libaom config    : AOM_ARCH_X86_64 HAVE_MMX SSE SSE2 SSE3 SSSE3 SSE4_1 SSE4_2 AVX AVX2
                    AVX512 (runtime-dispatched via cpuid), CONFIG_RUNTIME_CPU_DETECT=1
                    CONFIG_MULTITHREAD=1 (Win32 threads) CONFIG_AV1_HIGHBITDEPTH=1
-File             : codebrix_av1.dll - PE32+ x64 (machine 0x8664), linker 14.51,
-                   OS/subsystem version 6.00, timestamp 0x6ACAFAB9
-Size             : 10560512 bytes
-SHA256           : 7a270a55524b89c4fd7a88a6047dde6da9860f0fd5227fd6bcec50394a18cc3d
-PDB              : codebrix_av1.pdb, 22777856 bytes -> unstripped/win-x64/codebrix_av1.pdb
-                   sha256 a9b96924b3e14640a4ee44bb7537158ab64c6c961ac932160e273c250b3f9ba8
-                   RSDS GUID {26F6AB0F-66D6-4983-9789-8EC381D293E0} age 1
+                   (unchanged)
+third_party      : fastfeat vector (exactly)
+File             : codebrix_av1.dll - PE32+ x64 (machine 0x8664), linker 14.52,
+                   OS/subsystem version 6.00, timestamp 0x6AFE8661
+Size             : 8893952 bytes
+SHA256           : e3d68c8705939e956b71c895b1dc7ccc9a2b0fe2a06c0aa00c461001fa6e48fb
+PDB              : codebrix_av1.pdb, 20664320 bytes -> unstripped/win-x64/codebrix_av1.pdb
+                   sha256 8d5ffce45e90d2ce96befd1c83310de78a0ab124178818eaf9c31a36e1d06628
+                   RSDS GUID {1D8DC4C9-DA9F-4111-AE63-932A55F49860} age 1
 Exports          : exactly the 17 codebrix_av1_* functions
 Dependents       : KERNEL32.dll (static CRT; no Visual C++ Redistributable)
+Build warnings   : 44 total (shim + smoke test 0)
 Smoke test       : PASSED on the build host (1871 checks, 0 failed, SMOKE TEST
                    PASSED, exit 0; output/win-x64/smoke-test.exe, sha256
-                   c52c34ede43014a4...5ce0d9b). Key frames land exactly as on
-                   Linux: 0 / 24 / 25 with a forced frame at 24 under GOOD usage
-                   (libaom's extra key frame after a forced one, see "Known
-                   libaom behaviours"), 0 / 15 under REALTIME, every frame under
+                   1e97f633e91a7200593fabdd4dcceba83b5d477f126b1c2402042e116c5fec20).
+                   Key frames exactly as before: 0 / 24 / 25 with a forced frame at
+                   24 under GOOD usage, 0 / 15 under REALTIME, every frame under
                    kf-max-dist 0 and ALL_INTRA, lock-step sets identical.
-Managed proof    : dotnet test (xUnit v3, 237 tests, 0 skipped; every round trip
-                   decoded by the published CodeBrix.VideoPlayback.Dav1d package,
-                   lossless bit-exact, lossy against the PSNR floor) passed on the
-                   build host against this exact file, loaded through the
-                   library's own resolver from runtimes/win-x64/native/,
-                   2026-10-11 02:57 UTC
+Managed proof    : dotnet test --project tests/CodeBrix.VideoEncoding.Av1.Tests/...csproj
+                   (xUnit v3, 288 tests, 0 failed, 0 skipped; round trips decoded with
+                   the published CodeBrix.VideoPlayback.Dav1d) passed in Debug AND
+                   Release on the build host against this exact file (the copies under
+                   the test output's runtimes/win-x64/native/ checked by sha256),
+                   2026-11-19 UTC
+Replaces         : the 2026-10-11 02:53:53 UTC pre-hardening build (sha256
+                   7a270a55524b89c4fd7a88a6047dde6da9860f0fd5227fd6bcec50394a18cc3d,
+                   10560512 bytes, linker 14.51, DllCharacteristics 0x0160 - no
+                   GUARD_CF; PDB a9b96924b3e1...f9ba8, RSDS GUID
+                   {26F6AB0F-66D6-4983-9789-8EC381D293E0})
 
 ================================================================================
-win-arm64                       BUILT (cross) - STATIC GATE PASSED, SMOKE UNRUN
+win-arm64            BUILT (cross, HARDENED) - STATIC GATE PASSED, SMOKE UNRUN
 ================================================================================
-Built            : 2026-10-11 02:53:56 UTC (108 s)
-Built by         : windows\build-win-arm64.ps1 -AdoptCrossBuild
+Hardening        : YES - as win-x64; gate: GUARD_CF set, DllCharacteristics 0x4160,
+                   Security Cookie in the load configuration, Guard Flags 10017500
+Built            : 2026-11-19 05:17:57 UTC (69 s)
+Built by         : windows\build-win-arm64.ps1 -AdoptCrossBuild - script unchanged
                    (route: CrossFromX64 - x64 host, vcvarsall.bat x64_arm64, -A ARM64,
                    -DAOM_TARGET_CPU=arm64; MSVC, no clang-cl fallback was needed)
 Build host       : the x64 desktop above
-Visual Studio/cl : Visual Studio Professional 2026 18.10.3 / cl 19.51.36260 for ARM64
-                   (HostX64\ARM64 cross compiler)
+Visual Studio/cl : Visual Studio Professional 2026 18.12.1 [18.12.12412.261] /
+                   cl 19.52.37029 for ARM64 (HostX64\ARM64 cross compiler, toolset
+                   14.52.37025), Windows SDK 10.0.26100.0
 cmake / perl     : cmake 4.4.3, generator "Visual Studio 18 2026" -A ARM64 /
                    Strawberry Perl 5.42.3
 Assembler        : none (libaom has no arm64 assembly)
@@ -542,33 +582,41 @@ libaom config    : AOM_ARCH_ARM AOM_ARCH_AARCH64 HAVE_NEON HAVE_ARM_CRC32
                    HAVE_NEON_DOTPROD HAVE_NEON_I8MM (SVE/SVE2 off), runtime-
                    dispatched via IsProcessorFeaturePresent - see "libaom config"
                    above; CONFIG_MULTITHREAD=1 (Win32 threads) CONFIG_AV1_HIGHBITDEPTH=1
-File             : codebrix_av1.dll - PE32+ ARM64 (machine 0xAA64), linker 14.51,
-                   OS/subsystem version 6.02, timestamp 0x6ACAFAAC
-Size             : 8182272 bytes
-SHA256           : 6455c92f17602365a5493e953aef98268d40ed37eede6cc715c6265b1b26583d
-PDB              : codebrix_av1.pdb, 19132416 bytes -> unstripped/win-arm64/codebrix_av1.pdb
-                   sha256 24e9b45bc450115933507b06e4c588cea730cc1b05cb2d651e7e8b7aa23d091d
-                   RSDS GUID {BA838BA1-AB26-4B03-8944-7878137367CD} age 1
+                   (unchanged)
+third_party      : fastfeat vector (exactly)
+File             : codebrix_av1.dll - PE32+ ARM64 (machine 0xAA64), linker 14.52,
+                   OS/subsystem version 6.02, timestamp 0x6AFE86C6
+Size             : 6700032 bytes
+SHA256           : cf3bb6e8aee72e78fb2b387025897025e5edc46faaeec5323df78cb44ac80a62
+PDB              : codebrix_av1.pdb, 17010688 bytes -> unstripped/win-arm64/codebrix_av1.pdb
+                   sha256 06b918ab572df331c4744e2f43de6faa92f0c6e9fec6e50773a599389fbfed57
+                   RSDS GUID {69FAE780-7991-42F7-B8EA-915EE9CA4456} age 1
 Exports          : exactly the 17 codebrix_av1_* functions
 Dependents       : KERNEL32.dll (static CRT; no Visual C++ Redistributable)
+Build warnings   : 31 total (shim + smoke test 0)
 Smoke test       : NOT RUN - an x64 Windows host cannot execute ARM64 code. The
-                   static checks (machine type both ways, exact exports,
+                   static checks (machine type both ways, hardening, exact exports,
                    dependents, third_party, licence) all passed; adopted with
-                   -AdoptCrossBuild on purpose, because the binary is needed
-                   before the device is. Gate status in BUILD-INFO.txt: INCOMPLETE.
+                   -AdoptCrossBuild on purpose, as the 2026-10-11 build was. Gate
+                   status in BUILD-INFO.txt: INCOMPLETE.
 To finish the gate: on an ARM64 Windows device (Jeremy's Surface Pro X), with
                    output/win-arm64/codebrix_av1.dll (sha256 above) and
                    output/win-arm64/smoke-test.exe (the ARM64 codebrix_av1_smoke
-                   from this run, sha256 01088bdcaed24107...9a8866b; it links no
-                   libaom and needs nothing else) copied into one folder, run
+                   from this run, sha256
+                   113dba3896ec3df78056ecf9966f74632bc501feadcc9ae354f6233674f7167e;
+                   it links no libaom and needs nothing else) copied into one
+                   folder, run
                        smoke-test.exe <full path>\codebrix_av1.dll
                    and expect "1871 checks, 0 failed" + "SMOKE TEST PASSED",
                    exit 0. That run is also the first execution of libaom's
-                   MSVC-built NEON / dot-product / I8MM kernels on this RID. Then
-                   replace this line with the device, date and result. The
-                   managed test suite run on that device (dotnet test on an ARM64
-                   .NET 10 SDK) is the equivalent of the win-x64 "Managed proof"
-                   line.
+                   MSVC-built NEON / dot-product / I8MM kernels on this RID, and
+                   the first of Control Flow Guard on it. Then replace this line
+                   with the device, date and result. The managed test suite run
+                   on that device (dotnet test on an ARM64 .NET 10 SDK) is the
+                   equivalent of the win-x64 "Managed proof" line.
+Replaces         : the 2026-10-11 02:53:56 UTC pre-hardening cross build (sha256
+                   6455c92f17602365a5493e953aef98268d40ed37eede6cc715c6265b1b26583d,
+                   8182272 bytes, linker 14.51, no GUARD_CF; never executed either)
 
 macOS (the two osx-* entries)
 --------------------------------------------------------------------------------

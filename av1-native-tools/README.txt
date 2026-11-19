@@ -104,8 +104,12 @@ were adopted, so all nine RIDs are now built. They all gate themselves exactly
 as the FlacWriter ones do; if one breaks, fix it in the script and record it in
 BUILD-PROVENANCE.txt. Both macOS scripts ran again, unchanged, on 2026-11-15 on
 the same Mac (macOS 27.2.1, Xcode 27.2, cmake 4.4.5) for the hardened rebuild:
-complete gate passed, both slices adopted. The two Windows RIDs are now the only
-pre-hardening binaries in runtimes/.
+complete gate passed, both slices adopted. Both Windows scripts ran again,
+unchanged, on 2026-11-19 UTC on the same x64 machine (Visual Studio 2026 18.12,
+cl 19.52) for the hardened rebuild: win-x64 passed the complete gate and was
+adopted; win-arm64 was cross-built again with -AdoptCrossBuild, every static
+check passed (GUARD_CF included), and its smoke test is still UNRUN pending an
+ARM64 Windows device. Every binary in runtimes/ is now a hardened build.
 
 HARDENING (every RID, set in ONE place)
 --------------------------------------------------------------------------------
