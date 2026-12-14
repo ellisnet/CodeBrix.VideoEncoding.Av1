@@ -73,7 +73,7 @@ exist).
     dotnet build samples/Av1Diagnostics/Av1Diagnostics.csproj -c Release
 
 One APK carries both ABIs:
-    samples/Av1Diagnostics/bin/Release/net10.0-android36.1/
+    samples/Av1Diagnostics/bin/Release/net11.0-android37.1/
         com.codebrix.videoencoding.av1.diagnostics-Signed.apk
 
     adb -s <serial> install -r <that apk>
