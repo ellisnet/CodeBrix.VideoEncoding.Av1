@@ -111,7 +111,9 @@ adopted; win-arm64 was cross-built again with -AdoptCrossBuild, every static
 check passed (GUARD_CF included). Every binary in runtimes/ is now a hardened build.
 
 libaom 3.15.3 (2026-12-21): the source and every script's expected version moved
-to 3.15.3. BUILD-PROVENANCE.txt has the build date of every slice.
+to 3.15.3. BUILD-PROVENANCE.txt has the build date of every slice. Both macOS
+scripts ran again, unchanged, on 2026-12-22 on the same Mac (macOS 27.3, Xcode
+27.3, cmake 4.5.1): complete gate passed, both slices adopted.
 
 HARDENING (every RID, set in ONE place)
 --------------------------------------------------------------------------------
