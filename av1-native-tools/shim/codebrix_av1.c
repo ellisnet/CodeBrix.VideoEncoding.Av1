@@ -1,7 +1,7 @@
 /*
  * codebrix_av1.c - implementation of codebrix_av1.h over libaom's AV1 encoder (aom_codec_av1_cx()).
  *
- * Part of CodeBrix.VideoEncoding.Av1's av1-native-tools. libaom (v3.15.2, BSD-2-Clause + the AOM
+ * Part of CodeBrix.VideoEncoding.Av1's av1-native-tools. libaom (v3.15.3, BSD-2-Clause + the AOM
  * Patent License 1.0, unmodified) is built ENCODER-ONLY with high bit depth, linked in statically and
  * compiled with hidden visibility; only the functions of codebrix_av1.h are exported.
  *

@@ -53,7 +53,7 @@ extern "C" {
 /* Returns CODEBRIX_AV1_API_VERSION of the loaded library. */
 CBA_EXPORT int32_t codebrix_av1_api_version(void);
 
-/* Returns libaom's own version string (aom_codec_version_str(), e.g. "3.15.2"). Static; never free. */
+/* Returns libaom's own version string (aom_codec_version_str(), e.g. "3.15.3"). Static; never free. */
 CBA_EXPORT const char* codebrix_av1_library_version(void);
 
 /* ---- Result codes ------------------------------------------------------------------------ */

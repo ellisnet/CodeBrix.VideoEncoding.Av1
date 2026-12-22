@@ -16,7 +16,7 @@
 #   $TARGET_RID      linux-x64 | linux-arm64 | linux-riscv64
 #   the pins         passed through the environment by build.sh, which sources pins.env
 #
-# Everything it compiles is already in the repository: /work/aom is the unmodified libaom 3.15.2
+# Everything it compiles is already in the repository: /work/aom is the unmodified libaom 3.15.3
 # release tree (encoder only, through libaom's own CMake), /work/shim the codebrix_av1 shim, its
 # CMakeLists and the gate's load-and-run program smoke-test.c, and - on linux-x64 only - /work/nasm,
 # the unmodified nasm 2.16.03 tree, built here first as a BUILD-TIME TOOL (libaom's x86-64

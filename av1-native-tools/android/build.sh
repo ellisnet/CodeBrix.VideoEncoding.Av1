@@ -51,7 +51,7 @@ LIB_NAME=libcodebrix_av1.so
 LICENSE_AOM_NAME=LICENSE-Aom.txt
 ALLOWED_NEEDED="libc.so libm.so libdl.so"
 REQUIRED_SYMBOLS="codebrix_av1_api_version codebrix_av1_library_version codebrix_av1_encoder_create codebrix_av1_encoder_set_int32 codebrix_av1_encoder_set_string_option codebrix_av1_encoder_start codebrix_av1_encoder_encode codebrix_av1_encoder_flush codebrix_av1_encoder_pending_packets codebrix_av1_encoder_packet_info codebrix_av1_encoder_read_packet codebrix_av1_encoder_sequence_header_length codebrix_av1_encoder_read_sequence_header codebrix_av1_encoder_frames_submitted codebrix_av1_encoder_packets_produced codebrix_av1_encoder_last_error codebrix_av1_encoder_destroy"
-AOM_VERSION=3.15.2
+AOM_VERSION=3.15.3
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"

@@ -7,7 +7,7 @@ WHAT IS BUILT
 ONE native library per runtime identifier, `codebrix_av1`
 (libcodebrix_av1.so / codebrix_av1.dll / libcodebrix_av1.dylib), which
 CodeBrix.VideoEncoding.Av1 P/Invokes. It is the C shim in shim/codebrix_av1.c
-with libaom (3.15.2, built ENCODER-ONLY with high bit depth) statically linked
+with libaom (3.15.3, built ENCODER-ONLY with high bit depth) statically linked
 in. Encoding only - no AV1 decoder is compiled.
 
 The shim implements shim/codebrix_av1.h - THE fixed-ABI contract with the
@@ -111,6 +111,10 @@ adopted; win-arm64 was cross-built again with -AdoptCrossBuild, every static
 check passed (GUARD_CF included), and its smoke test is still UNRUN pending an
 ARM64 Windows device. Every binary in runtimes/ is now a hardened build.
 
+libaom 3.15.3 (2026-12-21): the source and every script's expected version moved
+to 3.15.3, and the Linux and Android slices were rebuilt here. All nine must be
+rebuilt before a package is published; BUILD-PROVENANCE.txt says which are.
+
 HARDENING (every RID, set in ONE place)
 --------------------------------------------------------------------------------
 shim/CMakeLists.txt's "Hardening" block - not the platform scripts - sets the
@@ -207,7 +211,7 @@ THE LICENCE FILE (identical on all nine RIDs)
 
 FILES
 --------------------------------------------------------------------------------
-  aom/                    unmodified libaom 3.15.2 tree (UPSTREAM.txt)
+  aom/                    unmodified libaom 3.15.3 tree (UPSTREAM.txt)
   nasm/                   unmodified nasm 2.16.03 tree - build tool only (UPSTREAM.txt)
   upstream-downloads/     the release tarballs they came from (+ libaom's .asc)
   shim/                   codebrix_av1.h (contract), codebrix_av1.c, CMakeLists.txt,

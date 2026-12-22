@@ -27,7 +27,7 @@
 # third_party/libwebm, third_party/highway, third_party/googletest. The linux / android gates
 # also check that the only third_party objects in a build are fastfeat's and vector's.
 #
-# Survey (2026-10-10, libaom 3.15.2): every "Copyright" line in the sources that can be compiled
+# Survey (2026-10-10, libaom 3.15.2; repeated 2026-12-21 for 3.15.3, unchanged): every "Copyright" line in the sources that can be compiled
 # into codebrix_av1 - aom/, aom_dsp/, aom_mem/, aom_ports/, aom_scale/, aom_util/, av1/,
 # common/args_helper.{c,h} and the three third_party folders above - names the Alliance for Open
 # Media, "The WebM project authors" (ARM NEON files that carry the AOM BSD-2-Clause + Patent

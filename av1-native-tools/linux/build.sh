@@ -20,7 +20,7 @@
 #   manylinux base image + a toolchain probe - see Containerfile.<arch>; it installs nothing, so
 #   even that image build runs with --network none), then runs container-build.sh inside it WITH
 #   THE NETWORK DISABLED, mounting av1-native-tools/ as /work. Everything compiled comes from
-#   this repository: the unmodified libaom 3.15.2 tree in aom/ (encoder only, through libaom's
+#   this repository: the unmodified libaom 3.15.3 tree in aom/ (encoder only, through libaom's
 #   own CMake), the shim + the gate's smoke-test.c in shim/, and - for x64 only, as a build tool
 #   that is never shipped - the unmodified nasm 2.16.03 tree in nasm/.
 #

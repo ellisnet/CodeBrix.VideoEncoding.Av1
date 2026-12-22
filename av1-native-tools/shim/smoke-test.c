@@ -13,7 +13,7 @@
  * encoder-only and the smoke test links no libaom at all), so every check is at the bitstream
  * level: this file parses OBUs, the sequence header and the start of each frame header itself.
  *
- *   1. api_version == 1; library_version names libaom 3.15.2.
+ *   1. api_version == 1; library_version names libaom 3.15.3.
  *   2. 48 synthetic frames (a moving gradient + box) at 320x180, pts = frame index, a FORCED key
  *      frame at 24, in five configurations: I420 8-bit, I420 10-bit, I444 8-bit, MONOCHROME 8-bit
  *      full range and MONOCHROME 10-bit full range (plus I420 / I444 12-bit, Professional profile,
@@ -983,7 +983,7 @@ int main(int argc, char** argv)
 
     CHECK(p_api_version() == 1, "api_version == 1");
     const char* version = p_library_version();
-    CHECK(version != NULL && strstr(version, "3.15.2") != NULL, "library_version \"%s\" (libaom 3.15.2)", version ? version : "(null)");
+    CHECK(version != NULL && strstr(version, "3.15.3") != NULL, "library_version \"%s\" (libaom 3.15.3)", version ? version : "(null)");
 
     const int W = 320, H = 180;
     /*             name               layout       depth usage            frames kf  full lossless kfmax cp tc mc  csp vstr nullmono lag immediate */

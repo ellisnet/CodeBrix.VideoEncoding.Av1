@@ -6,7 +6,7 @@ WHAT THESE FOLDERS ARE
 --------------------------------------------------------------------------------
 Unmodified copies of two official upstream release tarballs:
 
-  aom/    libaom 3.15.2 - the Alliance for Open Media's AV1 reference codec. The
+  aom/    libaom 3.15.3 - the Alliance for Open Media's AV1 reference codec. The
           ONLY upstream source the shipped codebrix_av1 native library is built
           from (encoder side only).
   nasm/   nasm 2.16.03 - the Netwide Assembler. A BUILD-TIME TOOL ONLY: it
@@ -28,27 +28,28 @@ UPSTREAM IDENTITY - libaom
 Project        : libaom - AV1 Codec Library (Alliance for Open Media)
 Upstream URL   : https://storage.googleapis.com/aom-releases/
 Project home   : https://aomedia.googlesource.com/aom/
-Version        : 3.15.2              (CMakeLists.txt: project(AOM ... VERSION 3.15.2);
-                                      CHANGELOG: "2026-10-06 v3.15.2")
-Tag            : v3.15.2 -> commit af3dc9aadc793c1b00edc003e3fc19a44fdeb574
-                 (tree 3e0fa46717a3a60d9f451aed66f49d4897b80fb7)
-Tarball        : upstream-downloads/libaom-3.15.2.tar.gz   (6629974 bytes)
-SHA-256        : 67bb54b245f33ed98600e08269e6139986e48114e14042474ddd8885801dfddc
-Signature      : upstream-downloads/libaom-3.15.2.tar.gz.asc (the bucket's detached
+Version        : 3.15.3              (CMakeLists.txt: project(AOM ... VERSION 3.15.3);
+                                      CHANGELOG: "2026-10-20 v3.15.3")
+Tag            : v3.15.3 -> commit b141d9c45db236335351c8a4b2a14b3ade27c937
+                 (tree c189fab279823f60b8db54f16641bab3c8fc78c3)
+Tarball        : upstream-downloads/libaom-3.15.3.tar.gz   (6632070 bytes)
+SHA-256        : 12c01dc731ed7b5a999e28120b45bf58a002ba3435a4ba2cfbc1e084a27c9c04
+Signature      : upstream-downloads/libaom-3.15.3.tar.gz.asc (the bucket's detached
                  PGP signature, kept as downloaded; not verified here - no key
                  was fetched)
-Vendored as    : aom/   (the tarball's libaom-3.15.2/ folder, renamed)
+Vendored as    : aom/   (the tarball's libaom-3.15.3/ folder, renamed)
 
-Checked on 2026-10-10, two independent ways:
-  * The aom-releases bucket publishes NO .sha256sum for 3.15.2 (only the .asc);
-    its object metadata md5Hash (6xuifqNUmE9I9uCZGLNcwg==) equals the md5 of the
+Checked on 2026-12-21, two independent ways:
+  * The aom-releases bucket publishes NO .sha256sum for 3.15.3 (only the .asc);
+    its object metadata md5 (bRWYEsLKH3yfXcXG2aEuiQ==) equals the md5 of the
     downloaded tarball.
-  * The googlesource archive of tag v3.15.2
-      https://aomedia.googlesource.com/aom/+archive/v3.15.2.tar.gz
-    (sha256 a7a0e9da9e8795f694c002aef9cf4ad17543f384cfa71dfde9d085fca162b569 -
-    gitiles archives are generated on demand, so their bytes may change; the
-    TREE is what was compared) unpacks to a tree IDENTICAL to the release
-    tarball's: `diff -r` empty, 1520 files each.
+  * The tree of tag v3.15.3 in https://aomedia.googlesource.com/aom, exported
+    from a git clone, is IDENTICAL to the release tarball's: `diff -r` empty,
+    1520 files each.
+
+Replaced 3.15.2 on 2026-12-21. 3.15.3 is ABI compatible and fixes an integer
+overflow in av1_choose_var_based_partitioning (the partition search of the
+real-time path); the other changes are casts and a test.
 
 LICENSING OF libaom - WHAT IS AND IS NOT BUILT
 --------------------------------------------------------------------------------
@@ -83,7 +84,7 @@ Used here      : libaom's own CMake (shim/CMakeLists.txt add_subdirectory,
                  aom_version.h, the *_rtcd.h headers) goes into the BUILD tree,
                  never into aom/. The version string comes from aom/CHANGELOG
                  (GIT_EXECUTABLE is deliberately a non-existent path), so
-                 aom_codec_version_str() returns "v3.15.2" on every machine.
+                 aom_codec_version_str() returns "v3.15.3" on every machine.
 
 UPSTREAM IDENTITY - nasm (build tool only)
 --------------------------------------------------------------------------------
@@ -144,17 +145,17 @@ av1-native-tools/.gitignore re-includes everything the repository-root
 VERIFYING THE SNAPSHOTS AGAINST THEIR TARBALLS (no network needed)
 --------------------------------------------------------------------------------
     cd av1-native-tools
-    sha256sum upstream-downloads/libaom-3.15.2.tar.gz upstream-downloads/nasm-2.16.03.tar.xz
+    sha256sum upstream-downloads/libaom-3.15.3.tar.gz upstream-downloads/nasm-2.16.03.tar.xz
     mkdir /tmp/aom-verify /tmp/nasm-verify
-    tar -xzf upstream-downloads/libaom-3.15.2.tar.gz -C /tmp/aom-verify
+    tar -xzf upstream-downloads/libaom-3.15.3.tar.gz -C /tmp/aom-verify
     tar -xJf upstream-downloads/nasm-2.16.03.tar.xz  -C /tmp/nasm-verify
-    diff -r /tmp/aom-verify/libaom-3.15.2 aom        # expect no output
+    diff -r /tmp/aom-verify/libaom-3.15.3 aom        # expect no output
     diff -r /tmp/nasm-verify/nasm-2.16.03 nasm       # expect no output
 
 Re-checking the tarballs against upstream (optional, needs network - a
 convenience for a human, never a build step):
 
-    https://storage.googleapis.com/aom-releases/libaom-3.15.2.tar.gz
-    https://aomedia.googlesource.com/aom/+/refs/tags/v3.15.2
+    https://storage.googleapis.com/aom-releases/libaom-3.15.3.tar.gz
+    https://aomedia.googlesource.com/aom/+/refs/tags/v3.15.3
     https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/nasm-2.16.03.tar.xz
     https://github.com/netwide-assembler/nasm/releases/tag/nasm-2.16.03

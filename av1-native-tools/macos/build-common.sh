@@ -31,7 +31,7 @@
 #   RUN ON THE MAC 2026-11-15 (macOS 27.2.1, Xcode 27.2, cmake 4.4.5): both architecture scripts ran
 #   UNCHANGED, passed the complete gate, step 5b included, and adopted - see ../BUILD-PROVENANCE.txt.
 #
-# Everything it needs is in this repository: ../aom (the unmodified libaom 3.15.2 release tree),
+# Everything it needs is in this repository: ../aom (the unmodified libaom 3.15.3 release tree),
 # ../shim (the codebrix_av1 shim, its CMakeLists.txt and smoke-test.c), ../patches (empty), and
 # ../linux/pins.env (the version pins shared by every platform; only its platform-neutral keys are
 # used here). Nothing is downloaded. (../nasm is not built here: the Mac's own nasm is used, as for

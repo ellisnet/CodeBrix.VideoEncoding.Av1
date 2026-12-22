@@ -1,6 +1,6 @@
 # shim/CMakeLists.txt - builds the ONE native library `codebrix_av1` for CodeBrix.VideoEncoding.Av1.
 #
-# libaom (v3.15.2) is built from the UNMODIFIED tree in ../aom through libaom's OWN CMake
+# libaom (v3.15.3) is built from the UNMODIFIED tree in ../aom through libaom's OWN CMake
 # (add_subdirectory, EXCLUDE_FROM_ALL), as a STATIC library, and linked into one shared library
 # together with codebrix_av1.c. Only the functions declared in codebrix_av1.h are exported.
 #
