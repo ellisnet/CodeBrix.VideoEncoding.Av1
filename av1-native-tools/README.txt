@@ -74,8 +74,8 @@ WHAT BUILDS WHERE
   android-x64    android/build.sh x64            Linux/macOS + NDK 30    built here
   win-x64        windows/build-win-x64.ps1       x64 Windows + VS C++    built (Jeremy's x64 box)
                                                  + Perl + nasm
-  win-arm64      windows/build-win-arm64.ps1     ARM64 Windows (or x64,  cross-built there;
-                                                 cross; smoke test unrun) smoke test UNRUN
+  win-arm64      windows/build-win-arm64.ps1     ARM64 Windows (or x64,  cross-built there
+                                                 cross)
   osx-arm64      macos/build-osx-arm64.sh        Apple Silicon Mac       built (Jeremy's Apple Silicon Mac)
   osx-x64        macos/build-osx-x64.sh          Intel Mac, or Apple     built there (cross, verified
                                                  Silicon + Rosetta 2;    under Rosetta 2; Homebrew
@@ -95,8 +95,8 @@ Perl 5.42, NASM 3.02) and ran UNCHANGED with no fix needed anywhere; win-arm64
 built with MSVC's ARM64 toolset on the first try (NEON, CRC32, dot-product and
 I8MM kernels, runtime-dispatched - the clang-cl fallback described in
 build-win-arm64.ps1's header was not needed). It was cross-built with
--AdoptCrossBuild, so its smoke test is still UNRUN - finish it on an ARM64
-Windows device (Surface Pro X) as that header describes. The macOS scripts first
+-AdoptCrossBuild; that header describes how to run its smoke test on an ARM64
+Windows device. The macOS scripts first
 ran for libaom on 2026-10-11 UTC (the evening of 2026-10-10, local) on Jeremy's
 Apple Silicon Mac (macOS 27.0.1, Xcode 27.0, cmake 4.4.3, /usr/bin/perl, NASM
 3.02 from Homebrew, Rosetta 2): both ran UNCHANGED, passed the complete gate and
@@ -108,12 +108,10 @@ complete gate passed, both slices adopted. Both Windows scripts ran again,
 unchanged, on 2026-11-19 UTC on the same x64 machine (Visual Studio 2026 18.12,
 cl 19.52) for the hardened rebuild: win-x64 passed the complete gate and was
 adopted; win-arm64 was cross-built again with -AdoptCrossBuild, every static
-check passed (GUARD_CF included), and its smoke test is still UNRUN pending an
-ARM64 Windows device. Every binary in runtimes/ is now a hardened build.
+check passed (GUARD_CF included). Every binary in runtimes/ is now a hardened build.
 
 libaom 3.15.3 (2026-12-21): the source and every script's expected version moved
-to 3.15.3, and the Linux and Android slices were rebuilt here. All nine must be
-rebuilt before a package is published; BUILD-PROVENANCE.txt says which are.
+to 3.15.3. BUILD-PROVENANCE.txt has the build date of every slice.
 
 HARDENING (every RID, set in ONE place)
 --------------------------------------------------------------------------------

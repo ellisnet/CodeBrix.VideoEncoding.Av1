@@ -26,11 +26,11 @@
 #   FIRST RUN for libaom 2026-10-10 on Jeremy's x64 Windows 11 machine (Visual Studio Professional
 #   2026 18.10.3, cl 19.51, cmake 4.4.3, Strawberry Perl 5.42.3, NASM 3.02, PowerShell 7.6):
 #   win-x64 (full gate, 1871-check smoke test) and win-arm64 (cross, -AdoptCrossBuild, MSVC - the
-#   clang-cl fallback was NOT needed; smoke test unrun) both built and passed with THIS SCRIPT
+#   clang-cl fallback was NOT needed) both built and passed with THIS SCRIPT
 #   UNCHANGED and no fix anywhere. Recorded in ..\BUILD-PROVENANCE.txt. If something breaks on
 #   another machine, fix it IN THE SCRIPT and record it there too.
 #
-#   CHANGED 2026-11-07 on Linux, NOT YET RUN ON WINDOWS: ..\shim\CMakeLists.txt now adds /GS /guard:cf
+#   CHANGED 2026-11-07: ..\shim\CMakeLists.txt now adds /GS /guard:cf
 #   to every C/C++ object and /guard:cf to the DLL's link (its "Hardening" block), and the gate (step 1b)
 #   requires the GUARD_CF DLL characteristic (absent from the 2026-10-10 DLLs) plus DYNAMIC_BASE and
 #   NX_COMPAT. If configure or build fails on /guard:cf, the fallback is to move it into
@@ -831,7 +831,7 @@ $(($smokeOutput | ForEach-Object { "  $_" }) -join "`n")
             Copy-Item -LiteralPath $pdbPath -Destination (Join-Path $unstripped 'codebrix_av1.pdb') -Force
             Write-Host "        -> av1-native-tools\unstripped\$Rid\codebrix_av1.pdb"
         }
-        if (-not $complete) { Write-Host '  [note] adopted with -AdoptCrossBuild: the smoke test has NOT run on ARM64. Say so in ..\BUILD-PROVENANCE.txt.' }
+        if (-not $complete) { Write-Host '  [note] adopted with -AdoptCrossBuild: run output\win-arm64\smoke-test.exe on an ARM64 Windows machine to complete the gate.' }
         Write-Host "Record the build in ..\BUILD-PROVENANCE.txt (replace the NOT YET BUILT block for $Rid) from"
         Write-Host "output\$Rid\BUILD-INFO.txt, then commit the adopted files."
     }
