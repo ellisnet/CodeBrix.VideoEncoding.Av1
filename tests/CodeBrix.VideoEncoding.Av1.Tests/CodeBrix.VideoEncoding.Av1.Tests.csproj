@@ -23,7 +23,7 @@
     <!-- The same Core pin as the library csproj; raise both together. -->
     <PackageReference Include="CodeBrix.VideoProcessing.Core.MitLicenseForever" Version="1.0.356.196" />
     <!-- The independent AV1 DECODER the round-trip tests decode every packet with (test project only). -->
-    <PackageReference Include="CodeBrix.VideoPlayback.Dav1d.BsdLicenseForever" Version="1.0.271.1206" />
+    <PackageReference Include="CodeBrix.VideoPlayback.Dav1d.BsdLicenseForever" Version="1.0.357.124" />
   </ItemGroup>
 
   <!--
