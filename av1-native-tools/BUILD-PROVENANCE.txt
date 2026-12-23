@@ -772,7 +772,6 @@ Smoke test       : PASSED on the build host under Rosetta 2 (1871 checks, 0 fail
                    TEST PASSED, exit 0): the x86_64 smoke-test program and the staged dylib
                    both ran translated, so libaom's runtime cpuid dispatch saw Rosetta's
                    CPU feature set, not an Intel Mac's
-Managed proof    : none - no x64 .NET runtime on the build host
 Replaces         : the 2026-11-15 18:00:36 UTC build of libaom 3.15.2 (sha256
                    1ab3afdcefdc...1782, LC_UUID
                    3CC68547-78D8-3D47-9164-CECE3FF360BA; same size)
